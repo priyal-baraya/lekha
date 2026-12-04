@@ -227,3 +227,29 @@ def test_server_settings_stay_safe():
 def test_secrets_file_is_never_committed():
     ignored = (PROJECT / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert ".streamlit/secrets.toml" in ignored
+
+
+# ---------- The brand: one highlight colour, warm off-white ----------
+
+NEUTRALS_AND_CRIMSON = re.compile(r"#(791A24|4A111B|64141D|661520|621620|8A373E|9C5459|AD7173|BF8D8D|D0AAA7|"
+                                  r"E2C7C2|F3E4DC|F6E8E4|1E1916|67554A|7A6858|8C7A68|A89A8E|DDD5CA|"
+                                  r"E7E1D8|ECE7DF|F2EEE6|F8F6F1|FBFAF6)$", re.IGNORECASE)
+
+
+def test_the_theme_has_one_highlight_colour_and_no_pure_white():
+    """Crimson and its shades, ink, and warm neutrals: nothing else
+    (docs/design-system.md). A new colour has to be a deliberate change."""
+    for path in (PROJECT / ".streamlit" / "config.toml", PROJECT / "ui" / "styles.css", PROJECT / "ui" / "charts.py"):
+        found = set(re.findall(r"#[0-9A-Fa-f]{6}\b", path.read_text(encoding="utf-8")))
+        others = sorted(h for h in found if not NEUTRALS_AND_CRIMSON.match(h))
+        assert others == [], f"{path.name} has colours outside the brand: {others}"
+        assert "#FFFFFF" not in {h.upper() for h in found}, f"{path.name} uses pure white"
+
+
+def test_messages_and_status_are_ink_not_colour():
+    theme = tomllib.loads((PROJECT / ".streamlit" / "config.toml").read_text(encoding="utf-8"))["theme"]
+    for hue in ("green", "yellow", "orange", "red", "blue"):
+        assert theme[f"{hue}TextColor"] == theme["textColor"]
+        assert theme[f"{hue}BackgroundColor"] == "#E7E1D8"
+    assert theme["linkColor"] == theme["primaryColor"] == "#791A24"
+    assert theme["backgroundColor"] == "#F2EEE6"

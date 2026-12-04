@@ -945,3 +945,15 @@ So `turso.py` now talks to the HTTP API itself, with no driver: one request per 
 **Considered and set aside for now:** sending a page's queries together (the biggest remaining saving, but each page would need rewriting), and Turso's local copies ("embedded replicas"), which read from a file on the server, but whose own documentation warns against reading while they update, which several visitors at once would do.
 
 **How it's tested:** a stand-in Turso (`tests/fake_turso.py`) answers the same JSON with sqlite3, copying what the real one did (`SQLITE_CONSTRAINT` for every refused value, no `PRAGMA user_version = N`, no temporary tables, blobs without base64 padding). Every test runs a second time through `turso.py` against it, and `scripts/check_turso.py` runs the key behaviours against the real Turso.
+
+**The brand: the headline bar (4 Dec):** the owner wanted a stronger, more professional identity with **one accent colour**. Three directions went on the design canvas (a red-cloth ledger, a bookseller's bookplate, and the Devanagari headline bar); the owner chose the headline bar, then refined it there:
+
+- **Type:** "Editorial": Newsreader for headings and figures, Inter for text (compared with Cormorant Garamond with DM Sans and Fraunces with Albert Sans; all checked for their own ₹ sign, which ruled out Instrument Sans and Hanken Grotesk).
+- **Logo lettering:** Noto Serif Devanagari. In Tiro Devanagari the ख (kh) splits into two shapes and the word reads as "lerva"; eight fonts were compared side by side.
+- **One stroke:** the line across the word and the bar must be one line, so the bar is made a little thicker than the word's own top line, measured per font and size, and covers it.
+- **One colour, really:** red and amber for problems were first kept, then dropped at the owner's request: status is a word and an icon in ink.
+- **No pure white:** it hurt the owner's eyes; four shades were previewed and a warm off-white chosen. Tags have 4px corners, not pills.
+
+Applied to the app the same day: the theme, the stylesheet's tokens, the sign-in logo, the symbol in the corner and the browser tab, neutral status tags and messages, crimson links. A test now fails if a colour outside the brand creeps into the theme, the stylesheet or the charts.
+
+**One shade for every chart bar (4 Dec):** the owner asked for the same darker red in every chart. Earlier weeks in the Insights chart and the genres not chosen were a lighter crimson, so the latest bar or the chosen genre stood out; now every bar is crimson. The latest and best bars still carry their amount labels, the week still running is still a dashed outline, and a chosen genre is shown by quietening the other genres' words.

@@ -596,7 +596,8 @@ def test_signed_out_visitors_only_see_sign_in(data_dir):
 def test_sign_in_page_follows_the_design(data_dir):
     app = run_app()
     text = all_text(app)
-    assert '<h1 class="lekha-wordmark__name">Lekha</h1>' in str([e.proto.body for e in app.get("html")])
+    bodies = str([e.proto.body for e in app.get("html")])
+    assert '<span class="lekha-wordmark__latin">Lekha</span></h1>' in bodies and ">लेखा</span>" in bodies
     assert "Independent bookstore insights" not in text            # no label above the heading
     assert "Signs out after" not in text            # said when it happens, not in advance (owner's review)
     assert "At least 10 characters." in text and "salted hash" not in text     # Create an account: the rule only
