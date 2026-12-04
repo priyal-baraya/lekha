@@ -22,7 +22,7 @@ from services.money import format_rupees, format_rupees_whole
 CRIMSON = "#791A24"
 PAST = "#C4767E"              # --lekha-chart-past: earlier bars, 3.2:1 on the card
 INK_SECONDARY = "#67554A"
-GRID = "#E3D1B2"              # Aged Parchment, as the canvas
+GRID = "#DDD5CA"              # --lekha-parchment: light lines on the warm page
 
 BUCKET_NAMES = {"day": "Day", "week": "Week starting", "month": "Month"}
 

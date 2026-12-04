@@ -6,7 +6,7 @@
 
 An inventory and sales insights tool for independent bookstores, built with **Python, SQLite, SQL, pandas and Streamlit**, with real book details from **[Open Library](https://openlibrary.org)**.
 
-Lekha helps a small bookstore owner answer everyday questions from their own records: *What sells? Which genres earn the most? What's running low? What hasn't moved?* Each person signs in (with a username and password, or with Google), starts a shop or joins one with an invite code, and sees only their own shops. Owners invite staff, who can sell and add books but can't change prices, correct stock or see profit. Books are found in Open Library's real catalogue (by ISBN or by title), prices come from the owner (Google Books can suggest one to check), stock comes from the owner, and every figure is calculated from sales actually recorded. Nothing in the app is invented: there are no sample books, made-up sales or reviews. Its look draws on Indian illustrated manuscripts: crimson and Persian teal on parchment, Lora and Lato type, an editorial layout with slightly rounded corners.
+Lekha helps a small bookstore owner answer everyday questions from their own records: *What sells? Which genres earn the most? What's running low? What hasn't moved?* Each person signs in (with a username and password, or with Google), starts a shop or joins one with an invite code, and sees only their own shops. Owners invite staff, who can sell and add books but can't change prices, correct stock or see profit. Books are found in Open Library's real catalogue (by ISBN or by title), prices come from the owner (Google Books can suggest one to check), stock comes from the owner, and every figure is calculated from sales actually recorded. Nothing in the app is invented: there are no sample books, made-up sales or reviews. Its logo is लेखा ("record" or "account") hanging from a crimson bar, the line Devanagari letters hang from; the rest is one crimson accent on warm off-white, Newsreader and Inter type, and a calm editorial layout.
 
 ![Adding a real book: Open Library's details for The God of Small Things (Flamingo, 1998) pre-fill the form; price and stock are left for the owner](docs/screenshots/books-isbn-desktop.png)
 
@@ -52,7 +52,7 @@ Keeping SQL and network calls out of the pages means the rules are tested withou
 
 ## Quality
 
-- **603 automated tests** (pytest), run on every push and pull request by GitHub Actions: sign-in, lockout, invite codes and every role's limits, two shops that must never see each other's books, rules the database must refuse, transactions that must roll back, every analytics figure against numbers worked out by hand, Open Library lookups replayed from **real saved responses** (so the tests don't need the internet), a schema migration that must keep existing data, and the pages themselves via Streamlit's `AppTest`, including adding a real book by ISBN and a 2-copy sale that must reduce stock by exactly 2.
+- **607 automated tests** (pytest), run on every push and pull request by GitHub Actions: sign-in, lockout, invite codes and every role's limits, two shops that must never see each other's books, rules the database must refuse, transactions that must roll back, every analytics figure against numbers worked out by hand, Open Library lookups replayed from **real saved responses** (so the tests don't need the internet), a schema migration that must keep existing data, and the pages themselves via Streamlit's `AppTest`, including adding a real book by ISBN and a 2-copy sale that must reduce stock by exactly 2.
 - **Test data stays in the tests.** The analytics are checked against a small, hand-calculated fictional dataset (`data/sample_data.sql`). It is loaded only into temporary test databases, never into the app.
 - **Accessibility:** a contrast audit of every piece of text on every page went from 37 failures to 0 (WCAG 2.2 AA); visible keyboard focus; charts with alt text, tooltips, written summaries and table views; layouts checked at 1280px and 375px.
 - **Security** ([details](docs/security.md)): scrypt password hashes, lockout after 5 wrong passwords (also on the change-password form), limits on repeated sign-ins, sign-ups and invite codes, sign-out after 60 idle minutes or a password change elsewhere, roles checked in the services, names and Open Library text escaped so they can't inject formatting, links or pictures, Open Library answers checked before use, and only this computer can open the app by default. GitHub checks every package for known vulnerabilities (**pip-audit**) and scans the code (**bandit**) on every push and weekly; Dependabot proposes updates.
@@ -98,7 +98,7 @@ lekha/
 │   ├── analytics/          The analytics queries, one commented file each
 │   └── 01_first_queries.sql
 ├── data/sample_data.sql    The fictional, hand-checked dataset the tests use
-├── tests/                  603 pytest tests; fixtures/ holds real Open Library responses
+├── tests/                  607 pytest tests; fixtures/ holds real Open Library responses
 ├── scripts/                Screenshot capture, and a check of the Turso databases
 ├── .github/workflows/      Runs the tests on GitHub
 └── docs/                   Case study, setup, schema, analytics, design, decisions, logs

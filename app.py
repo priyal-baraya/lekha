@@ -16,6 +16,7 @@ Run with:
 import logging
 import sqlite3
 import time
+from pathlib import Path
 
 import streamlit as st
 
@@ -28,11 +29,14 @@ from ui import session
 # Messages for whoever runs the app; they appear in the terminal.
 logger = logging.getLogger("lekha")
 
+SYMBOL = str(Path(__file__).parent / "ui" / "lekha-symbol.svg")   # the bar with one hanging stroke
+
 st.set_page_config(
     page_title="Lekha",
-    page_icon="📚",
+    page_icon=SYMBOL,
     layout="wide",
 )
+st.logo(SYMBOL, size="medium")
 
 ui.load_styles()
 

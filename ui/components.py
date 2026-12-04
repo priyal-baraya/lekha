@@ -124,8 +124,16 @@ def summary_header(date_line: str, sentence: str) -> None:
 
 
 def wordmark_html(name: str, tagline: str) -> str:
-    """The sign-in page's heading: the name as the page's h1, centred, and its tagline."""
-    return (f'<header class="lekha-wordmark"><h1 class="lekha-wordmark__name">{escape(name)}</h1>'
+    """The sign-in page's heading: the logo as the page's h1, and its tagline.
+
+    The logo is लेखा hanging from a crimson bar, which runs on past the
+    word, with the name under it. The bar covers the word's own top line,
+    so the two read as one stroke (docs/design-system.md). Screen readers
+    hear only the name: the bar and the Devanagari are hidden from them."""
+    return ('<header class="lekha-wordmark"><h1 class="lekha-wordmark__name">'
+            '<span class="lekha-wordmark__bar" aria-hidden="true"></span>'
+            '<span class="lekha-wordmark__deva" lang="hi" aria-hidden="true">लेखा</span>'
+            f'<span class="lekha-wordmark__latin">{escape(name)}</span></h1>'
             f'<p class="lekha-wordmark__tagline">{escape(tagline)}</p></header>')
 
 
@@ -197,6 +205,7 @@ def status_html(kind: str, text: str) -> str:
     """A one- or two-word status. The word carries the meaning; colour only reinforces it."""
     if kind not in STATUS_KINDS:
         raise ValueError(f"Unknown status kind: {kind}")
+    # The icon for each kind is drawn by ui/styles.css (Streamlit strips SVG from st.html).
     return f'<span class="lekha-status lekha-status--{kind}">{escape(text)}</span>'
 
 

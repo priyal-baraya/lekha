@@ -6,6 +6,8 @@ these tests can check the exact markup without running Streamlit.
 
 from decimal import Decimal
 
+from pathlib import Path
+
 import pytest
 
 from services.comparisons import Comparison
@@ -143,11 +145,20 @@ def test_cover_letter_for_a_title_starting_with_a_symbol():
 
 # ---------- Sign in and Get started ----------
 
-def test_wordmark_is_the_one_h1_with_its_tagline():
+def test_wordmark_is_the_logo_and_the_one_h1():
     html = wordmark_html("Lekha", "Reading between the numbers.")
     assert html.count("<h1") == 1
-    assert '<h1 class="lekha-wordmark__name">Lekha</h1>' in html
+    # The logo: the crimson bar with लेखा hanging from it, then the name.
+    assert '<span class="lekha-wordmark__bar" aria-hidden="true"></span>' in html
+    assert '<span class="lekha-wordmark__deva" lang="hi" aria-hidden="true">लेखा</span>' in html
+    # Screen readers hear just the name: the bar and the Devanagari are hidden.
+    assert '<span class="lekha-wordmark__latin">Lekha</span></h1>' in html
     assert '<p class="lekha-wordmark__tagline">Reading between the numbers.</p>' in html
+
+
+def test_wordmark_escapes_its_text():
+    html = wordmark_html("<Lekha>", "A & B")
+    assert "&lt;Lekha&gt;" in html and "A &amp; B" in html
 
 
 def test_card_heading_is_an_h2_with_a_short_description():
@@ -200,6 +211,22 @@ def test_book_list_for_phones_says_stock_in_words():
 )
 def test_stock_status_in_words(stock, reorder, kind, words):
     assert stock_status_html(stock, reorder) == f'<span class="lekha-status lekha-status--{kind}">{words}</span>'
+
+
+def test_each_status_has_its_own_icon_and_one_look():
+    """One colour only (crimson), so a status is told by its word and its
+    icon: a different drawing for each kind, all in ink. The icons are
+    drawn by the stylesheet, because Streamlit strips SVG from st.html."""
+    import re
+    from ui.components import STATUS_KINDS
+    css = (Path(__file__).parent.parent / "ui" / "styles.css").read_text(encoding="utf-8")
+    icons = {kind: re.search(rf"\.lekha-status--{kind} {{ --lekha-icon: (url\([^)]*\)); }}", css)
+             for kind in STATUS_KINDS if kind != "neutral"}
+    assert all(icons.values()), {k: bool(v) for k, v in icons.items()}
+    assert len({m.group(1) for m in icons.values()}) == len(icons)   # every kind draws its own icon
+    assert "background: currentColor" in css                         # the icon is ink, like the word
+    assert ":not(.lekha-status--neutral)::before" in css                 # Staff: a plain tag, no icon
+    assert ".lekha-status--neutral { --lekha-icon" not in css
 
 
 def test_book_rows_for_phones_escape_their_details():
