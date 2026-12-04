@@ -50,7 +50,6 @@
   --lekha-ink-muted: #7A6858;        /* 4.6:1 on the page */
   --lekha-crimson-50: #F6E8E4;       /* selected background; crimson text on it is 8.9:1 */
   --lekha-crimson-600: #64141D;      /* primary button hover */
-  --lekha-chart-past: #C4767E;       /* earlier weeks in a chart, 3.2:1 */
   --lekha-shadow-popover: 0 8px 24px rgba(53, 40, 33, 0.14), 0 2px 6px rgba(53, 40, 33, 0.10);
 }
 
@@ -814,9 +813,6 @@ ul.lekha-booklist {
   text-align: right;
   font-variant-numeric: lining-nums tabular-nums;
   white-space: nowrap;
-}
-.lekha-genre--muted .lekha-genre__bar {
-  background: var(--lekha-chart-past);
 }
 .lekha-genre--muted .lekha-genre__name,
 .lekha-genre--muted .lekha-genre__value {

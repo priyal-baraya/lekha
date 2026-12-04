@@ -1,17 +1,14 @@
 """The Insights chart (Altair, which Streamlit draws).
 
-One series, revenue, so one hue: Manuscript Crimson, with no legend box
-(the card's heading names it). How each bar is drawn says what it is:
+One series, revenue, in one shade: every finished bar is Manuscript
+Crimson (the owner's call: no lighter red for earlier bars), with no
+legend box (the card's heading names it). The one still running is a
+crimson outline with a dashed edge, because it isn't over yet and would
+otherwise look like a bad week.
 
-- the latest finished day, week or month: crimson;
-- earlier ones: a lighter crimson, so the latest stands out;
-- the one still running: an outline with a dashed edge, because it
-  isn't over yet and would otherwise look like a bad week.
-
-Shape and position carry the meaning as well as colour (dashed edge,
-last bar), every bar has a tooltip, the best, latest and running bars
-are labelled with their amounts, and the page offers the numbers as a
-table too.
+The latest and best bars are told apart by their labels, not colour:
+every bar has a tooltip, the best, latest and running bars are labelled
+with their amounts, and the page offers the numbers as a table too.
 """
 
 import altair as alt
@@ -20,7 +17,6 @@ import pandas as pd
 from services.money import format_rupees, format_rupees_whole
 
 CRIMSON = "#791A24"
-PAST = "#C4767E"              # --lekha-chart-past: earlier bars, 3.2:1 on the card
 INK_SECONDARY = "#67554A"
 GRID = "#DDD5CA"              # --lekha-parchment: light lines on the warm page
 
@@ -68,7 +64,7 @@ def revenue_trend(table: pd.DataFrame, grain: str) -> alt.LayerChart:
         data.loc[i, "amount"] = f"{amount} so far" if data.loc[i, "partial"] else amount
 
     order = list(data["label"])
-    roles = alt.Scale(domain=["earlier", "latest", "running"], range=[PAST, CRIMSON, "transparent"])
+    roles = alt.Scale(domain=["earlier", "latest", "running"], range=[CRIMSON, CRIMSON, "transparent"])
     base = alt.Chart(data).encode(
         x=alt.X("label:N", sort=order, title=None,
                 axis=alt.Axis(labelAngle=0 if len(order) <= 12 else -45, ticks=False,

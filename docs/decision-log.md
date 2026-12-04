@@ -955,3 +955,5 @@ So `turso.py` now talks to the HTTP API itself, with no driver: one request per 
 - **No pure white:** it hurt the owner's eyes; four shades were previewed and a warm off-white chosen. Tags have 4px corners, not pills.
 
 Applied to the app the same day: the theme, the stylesheet's tokens, the sign-in logo, the symbol in the corner and the browser tab, neutral status tags and messages, crimson links. A test now fails if a colour outside the brand creeps into the theme, the stylesheet or the charts.
+
+**One shade for every chart bar (4 Dec):** the owner asked for the same darker red in every chart. Earlier weeks in the Insights chart and the genres not chosen were a lighter crimson, so the latest bar or the chosen genre stood out; now every bar is crimson. The latest and best bars still carry their amount labels, the week still running is still a dashed outline, and a chosen genre is shown by quietening the other genres' words.

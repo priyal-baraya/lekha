@@ -232,7 +232,7 @@ def test_secrets_file_is_never_committed():
 # ---------- The brand: one highlight colour, warm off-white ----------
 
 NEUTRALS_AND_CRIMSON = re.compile(r"#(791A24|4A111B|64141D|661520|621620|8A373E|9C5459|AD7173|BF8D8D|D0AAA7|"
-                                  r"E2C7C2|F3E4DC|C4767E|F6E8E4|1E1916|67554A|7A6858|8C7A68|A89A8E|DDD5CA|"
+                                  r"E2C7C2|F3E4DC|F6E8E4|1E1916|67554A|7A6858|8C7A68|A89A8E|DDD5CA|"
                                   r"E7E1D8|ECE7DF|F2EEE6|F8F6F1|FBFAF6)$", re.IGNORECASE)
 
 

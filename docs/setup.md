@@ -145,7 +145,7 @@ See [docs/security.md](security.md) for everything Lekha protects and what it do
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-All 607 should pass. They use their own temporary folders, never your `data/` folder, and don't need the internet: Open Library lookups are replayed from real responses saved in `tests/fixtures/`.
+All 610 should pass. They use their own temporary folders, never your `data/` folder, and don't need the internet: Open Library lookups are replayed from real responses saved in `tests/fixtures/`.
 
 **Start again from nothing**
 

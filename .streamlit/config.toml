@@ -86,8 +86,9 @@ blueColor = "#1E1916"
 blueTextColor = "#1E1916"
 blueBackgroundColor = "#E7E1D8"
 
-# Charts: crimson for what matters, quieter crimson and greys for the rest.
-chartCategoricalColors = ["#791A24", "#C4767E", "#67554A", "#A89A8E"]
+# Charts: every bar is crimson, one shade (the owner's call). Should a chart
+# ever need several series, the next ones are ink greys, never another red.
+chartCategoricalColors = ["#791A24", "#67554A", "#A89A8E", "#1E1916"]
 # Light-to-dark crimson scale for charts where colour shows "more" or "less"
 chartSequentialColors = ["#F3E4DC", "#E2C7C2", "#D0AAA7", "#BF8D8D", "#AD7173",
                          "#9C5459", "#8A373E", "#791A24", "#621620", "#4A111B"]

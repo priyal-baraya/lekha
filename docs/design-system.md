@@ -46,11 +46,10 @@ Lekha is a calm, light analytics tool for an independent bookshop. The identity 
 | Border `--lekha-border` | `#8C7A68` | Field outlines and table header rules (they must reach 3:1, WCAG 1.4.11) |
 | Ink `--lekha-ink` | `#1E1916` | Text, headings, status |
 | Secondary Text `--lekha-ink-secondary` | `#67554A` | Labels, notes, axis text |
-| Earlier bars `--lekha-chart-past` | `#C4767E` | Earlier periods in the Insights chart; the quieter genres when one is chosen |
 
 **Status** is a word and an icon, both in ink, on the tint, in one style for every kind: a tick for "In stock" and "Doing well", a triangle for "Low" and "Worth a look", a minus in a circle for "Out of stock", an "i" for "To keep in mind". The Staff tag is a plain tag. Tags have 4px corners, never pill-shaped. The icons are drawn by the stylesheet (`.lekha-status--*` in `ui/styles.css`), because Streamlit strips SVG from HTML blocks. Messages after saving, warnings and errors (`st.success`, `st.warning`, `st.error`, `st.info`) are all ink on the tint: the words say what happened. Better or worse figures ("12% more") are said in words and by the arrow, in ink.
 
-**Chart colours** (in `config.toml`): crimson for what matters, a quieter crimson for the rest; several series use crimson, the quieter crimson and two greys.
+**Chart colours:** every bar in every chart is crimson, one shade: no lighter red for earlier weeks or for the genres not chosen. The latest and best bars are told apart by their amount labels; the week still running is a dashed crimson outline; choosing a genre quietens the other genres' words, not their bars. Should a chart ever need several series, the next ones are ink greys (`chartCategoricalColors` in `config.toml`), never another red.
 
 ### Measured contrast (WCAG 2.2 AA: 4.5:1 for text, 3:1 for large text and UI parts)
 
@@ -62,7 +61,7 @@ Lekha is a calm, light analytics tool for an independent bookshop. The identity 
 | Crimson on Paper / on Card / on Crimson 50 | 9.14 / 9.79 / 8.85 |
 | Paper text on Crimson (buttons, the logo on crimson) | 9.14 |
 | Border on Paper / on Card (UI outline) | 3.56 / 3.81 |
-| Earlier bars on Card (graphic; the chart sits on a card) | 3.12 |
+| Chart bars (crimson) on Card (graphic) | 9.79 |
 
 ## Typography
 

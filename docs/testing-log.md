@@ -743,3 +743,7 @@ On 25 Nov the "every page opens" test for Insights started failing on main: it o
 Tests first, failing first: the sign-in logo (the bar and लेखा hidden from screen readers, the name as the heading, text escaped); one icon per status kind, all in ink; the theme has one highlight colour and no pure white, and every message colour is ink. Found on the way: Streamlit strips SVG from `st.html`, so the status icons moved into the stylesheet (CSS masks), and the test checks them there.
 
 Looked at in the browser on a throwaway copy of the demo shop (its own folder, no secrets, so it couldn't reach Turso): the sign-in logo, Overview's status tags (⊖ Out of stock, △ Low), crimson links, Insights' finding cards (✓ Doing well, △ Worth a look). Measured contrast for the new palette (design-system.md). bandit clean.
+
+### One shade for every chart bar: **610 passed**, twice
+
+The owner asked for the same darker red in every chart. Tests first, failing first (`tests/test_charts.py`): every finished bar in the Insights chart is crimson, earlier ones included; the week still running stays a dashed crimson outline; the genre bars stay crimson when another genre is chosen (only their words quieten). The lighter crimson (`#C4767E`) is gone from the theme, the stylesheet and the chart code, and the brand-colour test no longer allows it.
