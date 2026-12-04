@@ -747,3 +747,9 @@ Looked at in the browser on a throwaway copy of the demo shop (its own folder, n
 ### One shade for every chart bar: **610 passed**, twice
 
 The owner asked for the same darker red in every chart. Tests first, failing first (`tests/test_charts.py`): every finished bar in the Insights chart is crimson, earlier ones included; the week still running stays a dashed crimson outline; the genre bars stay crimson when another genre is chosen (only their words quieten). The lighter crimson (`#C4767E`) is gone from the theme, the stylesheet and the chart code, and the brand-colour test no longer allows it.
+
+### Keeping it awake: **615 passed**
+
+5 new checks (`tests/test_wake.py`): the job runs every 8 hours (inside the 12-hour sleep) and by hand, can only read the repository, uses no secrets, has a time limit, uses the same pinned Playwright as the screenshots, and opens the hosted address; the script refuses a plain http address and needs exactly one. (The two script checks are skipped on GitHub, where Playwright isn't installed for the tests.)
+
+Run against the live app from this computer with Edge: "It was awake.", in about 30 seconds. The asleep path (pressing "Yes, get this app back up!") couldn't be tried while the app was awake; the button's name was read off the sleeping page earlier the same day.

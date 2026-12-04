@@ -1,0 +1,39 @@
+# Keeps the hosted Lekha awake. Streamlit Community Cloud puts an app to
+# sleep after 12 hours without visitors, so this opens it in a headless
+# browser every 8 hours (scripts/wake_app.py). It only opens the sign-in
+# page: it never signs in and reads no data. Free on GitHub's plan for
+# public repositories.
+#
+# GitHub pauses scheduled workflows in a repository with no activity for
+# 60 days; it emails the owner first, and one click turns it back on.
+
+name: Keep Lekha awake
+
+on:
+  schedule:
+    - cron: "17 */8 * * *"    # 00:17, 08:17 and 16:17 UTC
+  workflow_dispatch:           # or start it by hand from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install a headless browser
+        run: |
+          python -m pip install playwright==1.64.1
+          python -m playwright install --with-deps chromium
+
+      - name: Open Lekha
+        run: python scripts/wake_app.py https://lekha-bookshops.streamlit.app/
