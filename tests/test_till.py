@@ -5,10 +5,13 @@ The basket is plain Python, so these tests run without Streamlit or a
 browser. Each test builds its own small shop.
 """
 
+import threading
+import time
 from datetime import datetime
 
 import pytest
 
+from services import ValidationError
 from services.books import BookInput, add_book
 from services.sales import SaleLine, cancel_sale, latest_sales, record_sale
 from services.till import Basket, recorded_as, till_search
@@ -160,3 +163,72 @@ def test_recent_sales_list_every_sale_with_copies(shop):
     assert [(row["sale_id"], row["copies"], row["status"]) for row in rows] == [
         (second, 1, "cancelled"), (first, 2, "completed"),
     ]
+
+
+# ---------- Found in the January 2027 review ----------
+
+def test_a_scanned_barcode_finds_a_book_saved_with_its_10_digit_isbn(shop):
+    """Scanners send the 13-digit form; older books are often typed in with 10."""
+    conn, _ = shop
+    old = add_book(conn, BookInput(title="Old edition", author="Someone", genre="Fiction", isbn="0-306-40615-2",
+                                   selling_price="100", stock_quantity=1))
+    found = till_search(conn, "9780306406157")
+    assert [book["book_id"] for book in found.books] == [old] and found.by_isbn
+    assert [book["book_id"] for book in till_search(conn, "0306406152").books] == [old]
+
+
+def test_adding_again_uses_the_stock_on_the_shelf_now(shop):
+    """A delivery recorded while the sale is open can be sold in it."""
+    _, books = shop
+    basket = Basket()
+    basket.add(books["guide"])
+    basket.add(books["guide"])
+    assert basket.add({**books["guide"], "stock_quantity": 5}) is None
+    assert basket.copies == 3
+
+
+def test_selling_empties_the_basket_and_remembers_the_sale(shop):
+    _, books = shop
+    basket = Basket()
+    basket.add(books["malgudi"])
+    basket.when = datetime(2026, 11, 1, 10, 0)
+    asked = []
+    basket.sell(lambda lines, when: asked.append((lines, when)) or 7)
+    assert asked == [([SaleLine(books["malgudi"]["book_id"], 1, 30_000)], datetime(2026, 11, 1, 10, 0))]
+    assert not basket and basket.when is None
+    assert basket.last_sale == {"sale_id": 7, "copies": 1, "total_paise": 30_000, "undone": False}
+
+
+def test_two_clicks_at_the_same_moment_sell_once(shop):
+    """Streamlit runs both at the same time: the second starts while the first is still saving."""
+    _, books = shop
+    basket = Basket()
+    basket.add(books["malgudi"])
+    saved, saving, clicks = [], threading.Event(), []
+
+    def slow_save(lines, when):
+        saving.set()
+        time.sleep(0.2)
+        saved.append(lines)
+        return len(saved)
+
+    for _ in range(2):
+        clicks.append(threading.Thread(target=basket.sell, args=(slow_save,)))
+        clicks[-1].start()
+        saving.wait(2)
+    for click in clicks:
+        click.join(5)
+    assert len(saved) == 1 and basket.last_sale["copies"] == 1
+
+
+def test_a_refused_sale_leaves_the_basket_as_it_was(shop):
+    _, books = shop
+    basket = Basket()
+    basket.add(books["malgudi"])
+
+    def refuse(lines, when):
+        raise ValidationError(["The price changed."])
+
+    with pytest.raises(ValidationError):
+        basket.sell(refuse)
+    assert basket.copies == 1 and basket.last_sale is None

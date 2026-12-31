@@ -29,9 +29,16 @@ with create_col, st.container(key="lekha_card_create_shop"):
         name = st.text_input("Shop name", placeholder="As it appears on your sign", max_chars=80)
         created = st.form_submit_button("Create shop", type="primary")
     if created:
-        try:
+        me, this_shop = session.user_id(), ("shop", name)
+
+        def create() -> int:
             with connect_accounts() as acc:
-                shop_id = accounts.create_shop(acc, session.user_id(), name)
+                return accounts.create_shop(acc, me, name)
+
+        try:
+            # A second click carries on with the shop just made, instead of
+            # "You already have a shop called…".
+            shop_id = session.once(this_shop, create)
         except ValidationError as problem:
             ui.show_errors(problem.errors)
         else:
@@ -42,12 +49,14 @@ with create_col, st.container(key="lekha_card_create_shop"):
                 # advance (docs/hosting.md); with none ready, undo the shop.
                 log.exception("Shop %s's database couldn't be set up", shop_id)
                 with connect_accounts() as acc:
-                    accounts.undo_new_shop(acc, session.user_id(), shop_id)
+                    accounts.undo_new_shop(acc, me, shop_id)
+                session.forget_save(this_shop)
                 st.error("Lekha couldn't set up this shop's database, so the shop wasn't created.")
                 st.stop()
             session.choose_shop(shop_id)
             st.session_state["lekha_go_home"] = True      # app.py opens the Overview
             ui.flash("success", "Your shop is ready.")
+            session.forget_save(this_shop)
             st.rerun()
 
 with join_col, st.container(key="lekha_card_join_shop"):
@@ -60,9 +69,14 @@ with join_col, st.container(key="lekha_card_join_shop"):
     if joined and limits.INVITE_FAILURES.blocked(who):
         st.error(f"Too many wrong invite codes. Wait {limits.WINDOW_MINUTES} minutes, then try again.")
     elif joined:
-        try:
+        me = session.user_id()
+
+        def join() -> int:
             with connect_accounts() as acc:
-                shop_id = accounts.redeem_invitation(acc, session.user_id(), code)
+                return accounts.redeem_invitation(acc, me, code)
+
+        try:
+            shop_id = session.once(("join", code), join)
         except ValidationError as problem:
             limits.INVITE_FAILURES.record(who)
             ui.show_errors(problem.errors)

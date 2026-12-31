@@ -12,7 +12,7 @@ from datetime import datetime
 import pytest
 
 from services import ValidationError
-from services.sales import SaleLine, cancel_sale, get_sale, list_sales, record_sale
+from services.sales import SaleLine, cancel_sale, get_sale, latest_sales, list_sales, record_sale
 
 NOW = datetime(2026, 11, 8, 15, 30, 0)
 
@@ -243,3 +243,10 @@ def test_status_and_cancellation_records_agree(sample_db):
         """
     ).fetchone()[0]
     assert mismatches == 0
+
+
+def test_latest_sales_can_go_further_back(sample_db):
+    """Recent sales shows 20 at a time, with more on request, so an older sale can still be cancelled."""
+    everything = latest_sales(sample_db, limit=1000)
+    assert latest_sales(sample_db, limit=3) == everything[:3]
+    assert len(everything) > 3

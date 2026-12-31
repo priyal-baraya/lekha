@@ -102,8 +102,10 @@ def render_correction(conn) -> None:
 
         if save:
             session.require("correct_stock")     # checked again at the moment of saving
+            person = session.user_id()
             try:
-                correct_stock(conn, book_id, expected, int(counted), reason, why, recorded_by=session.user_id())
+                session.once(("correction", book_id, version), lambda: correct_stock(
+                    conn, book_id, expected, int(counted), reason, why, recorded_by=person))
             except ValidationError as problem:
                 ui.show_errors(problem.errors)
             except StockChangedError as problem:

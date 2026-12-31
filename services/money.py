@@ -11,13 +11,14 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 PAISE_PER_RUPEE = 100
 TWO_PLACES = Decimal("0.01")
+MAX_RUPEES = 1_000_000          # ₹10,00,000: far above any book's price
 
 
 def rupees_to_paise(rupees: float | int | str | Decimal) -> int:
     """Convert a rupee amount to whole paise: 349.99 -> 34999.
 
     Raises ValueError for anything that isn't a valid, non-negative
-    amount with at most two decimal places.
+    amount up to ₹10,00,000 with at most two decimal places.
     """
     try:
         # str() first, so a float like 349.99 becomes the text "349.99"
@@ -29,6 +30,8 @@ def rupees_to_paise(rupees: float | int | str | Decimal) -> int:
         raise ValueError(f"'{rupees}' is not a number.")
     if amount < 0:
         raise ValueError("Amounts can't be negative.")
+    if amount > MAX_RUPEES:
+        raise ValueError("Amounts are at most ₹10,00,000.")
     if amount != amount.quantize(TWO_PLACES):
         raise ValueError("Use at most two decimal places (whole paise).")
     return int(amount * PAISE_PER_RUPEE)

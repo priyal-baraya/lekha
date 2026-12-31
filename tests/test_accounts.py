@@ -396,3 +396,34 @@ def test_undo_new_shop_only_for_its_only_owner(acc):
     with pytest.raises(ValidationError):
         accounts.undo_new_shop(acc, asha, shop)      # someone else has joined
     assert accounts.get_shop(acc, shop) is not None
+
+
+# ---------- Found in the January 2027 review ----------
+
+def test_two_owners_stepping_down_at_once_still_leaves_one(acc, monkeypatch):
+    """Both saw two owners before either change was saved."""
+    one, two = new_user(acc, "one"), new_user(acc, "two")
+    shop = accounts.create_shop(acc, one, "Shared")
+    accounts.redeem_invitation(acc, two, accounts.create_invitation(acc, one, shop, "owner"))
+    monkeypatch.setattr(accounts, "_owner_count", lambda *_: 2)
+    accounts.change_role(acc, one, shop, one, "staff")
+    with pytest.raises(ValidationError, match="at least one owner"):
+        accounts.change_role(acc, two, shop, two, "staff")
+    with pytest.raises(ValidationError, match="at least one owner"):
+        accounts.remove_member(acc, two, shop, two)
+    assert accounts.role_in(acc, two, shop) == "owner"
+
+
+def test_wrong_passwords_at_the_same_moment_are_all_counted(acc):
+    """Each used to add one to the number it had read, so ten at once counted as one."""
+    user = new_user(acc, "guessed")
+    for _ in range(accounts.MAX_FAILED_LOGINS):
+        message = accounts._record_failure(acc, user, datetime(2026, 11, 12, 9, 0))
+    assert message == "Too many wrong passwords. Try again after 09:15."
+
+
+def test_a_settings_number_far_too_large_is_refused(acc):
+    one = new_user(acc, "one")
+    shop = accounts.create_shop(acc, one, "Shop")
+    with pytest.raises(ValidationError):
+        accounts.update_shop_settings(acc, one, shop, "Shop", 10**20)

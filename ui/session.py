@@ -19,6 +19,7 @@ import streamlit as st
 
 from database import connect_accounts, where_data_lives
 from services import accounts, googlebooks
+from services.once import Saves
 from services.permissions import ACTIONS, can
 from ui.components import plain
 
@@ -33,6 +34,7 @@ ROLE = "lekha_role"
 SHOP_NAME = "lekha_shop_name"
 DEFAULT_REORDER = "lekha_default_reorder"
 SIGNED_OUT_REASON = "lekha_signed_out_reason"
+SAVES = "lekha_saves"               # what this tab has saved, so a double click saves once
 
 IDLE_MINUTES = 60
 MIN_COOKIE_SECRET_LENGTH = 32
@@ -86,14 +88,30 @@ def require(action: str) -> None:
 
 
 def sign_in(new_user_id: int, method: str) -> None:
+    with connect_accounts() as acc:
+        stamp = accounts.credential_stamp(acc, new_user_id)
     # Start from a clean slate, so nothing from before signing in carries over.
+    # A second click can stop this part-way and run the page again, so SAVES
+    # (which knows an account was just made) goes last, and USER is set only
+    # once everything that goes with it is.
     for key in list(st.session_state.keys()):
-        del st.session_state[key]
-    st.session_state[USER] = new_user_id
+        if key != SAVES:
+            del st.session_state[key]
     st.session_state[METHOD] = method
     st.session_state[LAST_SEEN] = time.monotonic()
-    with connect_accounts() as acc:
-        st.session_state[STAMP] = accounts.credential_stamp(acc, new_user_id)
+    st.session_state[STAMP] = stamp
+    st.session_state[USER] = new_user_id
+    st.session_state.pop(SAVES, None)
+
+
+def once(key, save):
+    """Run save() once for this key, however many times its button is
+    clicked, and return its result each time (services/once.py)."""
+    return st.session_state.setdefault(SAVES, Saves()).once(key, save)
+
+
+def forget_save(key) -> None:
+    st.session_state.setdefault(SAVES, Saves()).forget(key)
 
 
 def remember_new_password() -> None:

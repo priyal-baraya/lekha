@@ -10,7 +10,7 @@ import sqlite3
 from dataclasses import dataclass
 from decimal import Decimal
 
-from services import ValidationError
+from services import MAX_WHOLE_NUMBER, ValidationError
 from services.money import rupees_to_paise
 
 # The only ORDER BY clauses allowed. Placeholders can't be used for
@@ -101,6 +101,7 @@ def search_books(
     pattern = f"%{_escape_like(text.strip()[:MAX_SEARCH_LENGTH])}%"
     digits = clean_isbn(text[:MAX_SEARCH_LENGTH]) or ""
     isbn_pattern = f"%{digits}%" if len(digits) >= 4 and digits[:-1].isdigit() else None
+    other_isbn = isbn_forms(digits)[-1]          # the same book, saved with its other ISBN
     rows = conn.execute(
         f"""
         SELECT book_id, isbn, title, author, genre,
@@ -110,11 +111,12 @@ def search_books(
                {STOCK_STATUS_SQL} AS stock_status
         FROM books
         WHERE (title LIKE :pattern ESCAPE '\\' OR author LIKE :pattern ESCAPE '\\'
-               OR (:isbn_pattern IS NOT NULL AND isbn LIKE :isbn_pattern))
+               OR (:isbn_pattern IS NOT NULL AND isbn LIKE :isbn_pattern)
+               OR isbn = :other_isbn)
           AND (:genre IS NULL OR genre = :genre)
         ORDER BY {SORT_OPTIONS[sort]}
         """,  # nosec B608
-        {"pattern": pattern, "genre": genre, "isbn_pattern": isbn_pattern},
+        {"pattern": pattern, "genre": genre, "isbn_pattern": isbn_pattern, "other_isbn": other_isbn},
     )
     return [dict(row) for row in rows]
 
@@ -153,7 +155,39 @@ def clean_isbn(raw: str | None) -> str | None:
     if raw is None:
         return None
     cleaned = raw.replace("-", "").replace(" ", "").strip().upper()
+    # Digits typed in another script (९७८…) are still digits.
+    cleaned = "".join(str(int(ch)) if ch.isdecimal() else ch for ch in cleaned)
     return cleaned or None
+
+
+def isbn_forms(isbn: str) -> tuple[str, ...]:
+    """A clean ISBN, and the other way of writing the same number.
+
+    Books carry one number in two forms: 10 digits (before 2007) and 13,
+    which is what the barcode holds. "978" goes in front, and the last
+    digit, worked out from the others, changes: 0306406152 is
+    9780306406157. Without this, scanning a book that was typed in with
+    its 10-digit number found nothing."""
+    if not isbn.isascii():
+        return (isbn,)
+    if len(isbn) == 10 and isbn[:9].isdigit():
+        body = "978" + isbn[:9]
+        check = -sum(int(d) * (3 if i % 2 else 1) for i, d in enumerate(body)) % 10
+        return isbn, f"{body}{check}"
+    if len(isbn) == 13 and isbn.isdigit() and isbn.startswith("978"):
+        body = isbn[3:12]
+        check = -sum(int(d) * (10 - i) for i, d in enumerate(body)) % 11
+        return isbn, f"{body}{'X' if check == 10 else check}"
+    return (isbn,)
+
+
+def find_by_isbn(conn: sqlite3.Connection, isbn: str, exclude_book_id: int | None = None) -> dict | None:
+    """The book with this ISBN, in either form."""
+    first, *other = isbn_forms(isbn)
+    row = conn.execute(
+        "SELECT book_id FROM books WHERE isbn IN (?, ?) AND (? IS NULL OR book_id <> ?)",
+        (first, other[0] if other else first, exclude_book_id, exclude_book_id)).fetchone()
+    return get_book(conn, row["book_id"]) if row else None
 
 
 def _whole_number(value, label: str, errors: list[str]) -> int | None:
@@ -163,6 +197,9 @@ def _whole_number(value, label: str, errors: list[str]) -> int | None:
         return None
     if value < 0:
         errors.append(f"{label} can't be negative.")
+        return None
+    if value > MAX_WHOLE_NUMBER:
+        errors.append(f"{label} is at most 1,00,000.")
         return None
     return value
 
@@ -238,10 +275,7 @@ def validate_book(
         if not valid_shape:
             errors.append("ISBN must be 10 or 13 digits (an ISBN-10 may end in X).")
         else:
-            duplicate = conn.execute(
-                "SELECT title FROM books WHERE isbn = ? AND (? IS NULL OR book_id <> ?)",
-                (isbn, book_id, book_id),
-            ).fetchone()
+            duplicate = find_by_isbn(conn, isbn, exclude_book_id=book_id)
             if duplicate:
                 errors.append(f"ISBN {isbn} already belongs to \"{duplicate['title']}\".")
     clean["isbn"] = isbn
@@ -304,5 +338,7 @@ def set_reorder_level_for_all(conn: sqlite3.Connection, level: int) -> int:
     """
     if isinstance(level, bool) or not isinstance(level, int) or level < 0:
         raise ValidationError(["The reorder level is a whole number, 0 or more."])
+    if level > MAX_WHOLE_NUMBER:
+        raise ValidationError(["The reorder level is at most 1,00,000."])
     with conn:
         return conn.execute("UPDATE books SET reorder_level = ?", (level,)).rowcount

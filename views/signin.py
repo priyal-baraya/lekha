@@ -66,13 +66,18 @@ with st.container(key="lekha_narrow"):
                 elif limits.NEW_ACCOUNTS.blocked(address):
                     st.error("Too many new accounts from this device. Try again in an hour.")
                 else:
-                    try:
+                    def create() -> int:
                         with connect_accounts() as acc:
-                            user_id = accounts.create_user(acc, new_username, name, new_password)
+                            made = accounts.create_user(acc, new_username, name, new_password)
+                        limits.NEW_ACCOUNTS.record(address)
+                        return made
+
+                    try:
+                        # A second click signs in, instead of "That username is taken".
+                        user_id = session.once(("account", new_username), create)
                     except ValidationError as problem:
                         ui.show_errors(problem.errors)
                     else:
-                        limits.NEW_ACCOUNTS.record(address)
                         session.sign_in(user_id, "password")
                         st.rerun()
 
