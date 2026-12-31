@@ -18,6 +18,8 @@ SELECT s.sale_id,
        b.author,
        b.genre,
        b.cost_price_paise,
+       b.cover_id,
+       b.stock_quantity,
        si.quantity,
        si.unit_price_paise,
        si.quantity * si.unit_price_paise AS revenue_paise

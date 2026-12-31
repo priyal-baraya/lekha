@@ -203,20 +203,7 @@ def selling_this_week(conn, now: datetime, limit: int = 5) -> list[dict]:
     """The books that sold the most copies from Monday midnight up to now,
     with each one's cover and stock, so the page can show sold-out books."""
     monday = now.date() - timedelta(days=now.weekday())
-    rows = best_sellers(conn, Window(datetime.combine(monday, time()), now))[:limit]
-    for row in rows:
-        book = conn.execute("SELECT cover_id, stock_quantity FROM books WHERE book_id = ?",
-                            (row["book_id"],)).fetchone()
-        row["cover_id"], row["stock_quantity"] = book["cover_id"], book["stock_quantity"]
-    return rows
-
-
-def add_covers(conn, rows: list[dict]) -> list[dict]:
-    """Give each book row its Open Library cover id (None when it has none)."""
-    for row in rows:
-        found = conn.execute("SELECT cover_id FROM books WHERE book_id = ?", (row["book_id"],)).fetchone()
-        row["cover_id"] = found["cover_id"] if found else None
-    return rows
+    return best_sellers(conn, Window(datetime.combine(monday, time()), now))[:limit]
 
 
 def unsold_books(conn, period: Period, genre: str | None = None) -> list[dict]:
@@ -337,10 +324,15 @@ def _names(rows: list[dict], limit: int = 4) -> str:
 
 
 def observations(
-    conn, period: Period, genre: str | None = None, low_stock: list[dict] | None = None
+    conn, period: Period, genre: str | None = None, low_stock: list[dict] | None = None, *,
+    totals: dict | None = None, genres: list[dict] | None = None, sellers: list[dict] | None = None,
 ) -> list[Observation]:
-    """Findings built only from calculated numbers, each with its limits."""
-    totals = summary(conn, period, genre)
+    """Findings built only from calculated numbers, each with its limits.
+
+    totals, genres and sellers are summary(), revenue_by_genre() and
+    best_sellers() for the same period and genre, from a page that already
+    has them: on the hosted Lekha each one is a trip across the internet."""
+    totals = summary(conn, period, genre) if totals is None else totals
     sales = totals["transactions"]
     if sales == 0:
         return [Observation(
@@ -355,7 +347,7 @@ def observations(
     found: list[Observation] = []
 
     if genre is None:
-        genres = revenue_by_genre(conn, period)
+        genres = revenue_by_genre(conn, period) if genres is None else genres
         if len(genres) >= 2:
             top = genres[0]
             found.append(Observation(
@@ -367,7 +359,8 @@ def observations(
                 tone="good",
             ))
 
-    leaders = [row for row in best_sellers(conn, period, genre) if row["copies_rank"] == 1]
+    sellers = best_sellers(conn, period, genre) if sellers is None else sellers
+    leaders = [row for row in sellers if row["copies_rank"] == 1]
     if leaders:
         copies = leaders[0]["copies"]
         tied = len(leaders) > 1
@@ -382,7 +375,7 @@ def observations(
         ))
 
     if low_stock is not None:
-        sold_ids = {row["book_id"] for row in best_sellers(conn, period, genre)}
+        sold_ids = {row["book_id"] for row in sellers}
         selling_and_low = [book for book in low_stock if book["book_id"] in sold_ids]
         if selling_and_low:
             found.append(Observation(

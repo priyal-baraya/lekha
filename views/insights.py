@@ -114,8 +114,8 @@ def render_trend(conn, period, genre) -> None:
 
 # ------------------------------------------------- genres, and profit
 
-def render_genres(conn, period, genre) -> None:
-    rows = analytics.revenue_by_genre(conn, period)       # always every genre, to compare
+def render_genres(rows, genre) -> None:
+    """rows: every genre's revenue, whichever genre is chosen, to compare."""
     with st.container(key="lekha_card_genres"):
         if not rows:
             ui.card_heading("Revenue by genre", "No completed sales in this period.")
@@ -138,9 +138,8 @@ def render_profit(conn, period, genre) -> None:
 
 # ------------------------------------------------------------ best sellers
 
-def render_best_sellers(conn, period, genre) -> None:
-    rows = analytics.best_sellers(conn, period, genre)
-    top = analytics.add_covers(conn, rows[:TOP_BOOKS])
+def render_best_sellers(rows) -> None:
+    top = rows[:TOP_BOOKS]
     with st.container(key="lekha_card_best"):
         ui.card_heading("Most copies sold")
         st.html(ui.data_table_html(
@@ -159,12 +158,13 @@ def render_best_sellers(conn, period, genre) -> None:
 
 # --------------------------------------------------------------- findings
 
-def render_findings(conn, period, genre, sales: int) -> None:
+def render_findings(conn, period, genre, totals, by_genre, sellers) -> None:
     intro = "Patterns in your sales, not proof of why."
-    small = small_sample_note(sales, analytics.MIN_SALES_FOR_PATTERN)
+    small = small_sample_note(totals["transactions"], analytics.MIN_SALES_FOR_PATTERN)
     st.html(f'<h2 class="lekha-section-title">What the numbers suggest</h2>'
             f'<p class="lekha-section-text">{intro}{" " + ui.escape(small) if small else ""}</p>')
-    for item in analytics.observations(conn, period, genre, low_stock=low_stock_books(conn)):
+    for item in analytics.observations(conn, period, genre, low_stock=low_stock_books(conn),
+                                       totals=totals, genres=by_genre, sellers=sellers):
         side = ("Worth trying", item.action) if item.action else ("What this can't tell you", item.limits[0])
         st.html(ui.observation_html(item.tone, item.title, item.evidence, *side))
 
@@ -198,8 +198,8 @@ with connect() as conn:
         previous = analytics.previous_period(period)
         totals = analytics.summary(conn, period, genre)
         before = analytics.summary(conn, previous, genre)
-        genres = [] if genre else [(row["genre"], row["share_percent"])
-                                   for row in analytics.revenue_by_genre(conn, period)]
+        by_genre = analytics.revenue_by_genre(conn, period)
+        genres = [] if genre else [(row["genre"], row["share_percent"]) for row in by_genre]
         span = span_text(period.start, period.end)
         with heading:
             ui.summary_header(
@@ -213,10 +213,11 @@ with connect() as conn:
             if session.can_do("view_profit"):                  # owners only
                 genre_col, profit_col = st.columns(2)
                 with genre_col:
-                    render_genres(conn, period, genre)
+                    render_genres(by_genre, genre)
                 with profit_col:
                     render_profit(conn, period, genre)
             else:
-                render_genres(conn, period, genre)
-            render_best_sellers(conn, period, genre)
-            render_findings(conn, period, genre, totals["transactions"])
+                render_genres(by_genre, genre)
+            sellers = analytics.best_sellers(conn, period, genre)
+            render_best_sellers(sellers)
+            render_findings(conn, period, genre, totals, by_genre, sellers)

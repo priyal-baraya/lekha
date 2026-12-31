@@ -969,3 +969,17 @@ Applied to the app the same day: the theme, the stylesheet's tokens, the sign-in
 - **Largest amounts.** Prices up to ₹10,00,000 and counts up to 1,00,000. A slip far beyond that crashed the page or broke every total.
 - **Two people at the same moment.** Two owners stepping down together could leave a shop with no owner; wrong passwords tried together were counted as one. The database now decides both inside the change itself.
 - **`query.py --shop 1`** reads that shop's file, read-only. It used to open `data/lekha.db`, which the app stopped using when accounts arrived.
+
+**Fewer trips to Turso per page (1 Jan 2027):** every request crosses the internet, and pages repeated work. Counted with the stand-in Turso, on a shop with 8 books and 40 days of sales:
+
+| Page | Before | After |
+|---|---|---|
+| Overview | 24 | 12 |
+| Books | 11 | 5 |
+| Sales | 9 | 3 |
+| Inventory | 11 | 5 |
+| Insights | 28 | 12 |
+| Team | 12 | 5 |
+| Settings | 10 | 4 |
+
+What went: asking for foreign keys on each connection (Turso always has them on, and gives each request a fresh connection, so asking did nothing); a query per book cover (the best-sellers query now brings the cover and stock); Insights fetching the same totals, genres and best sellers up to three times; and three separate accounts connections at the start of every page (now one). The pages show exactly what they did. `tests/test_requests.py` fails if a page starts asking for more.

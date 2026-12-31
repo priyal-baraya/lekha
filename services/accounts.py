@@ -58,6 +58,7 @@ class Membership:
     shop_id: int
     shop_name: str
     role: str
+    default_reorder_level: int = 2
 
 
 def _now(now: datetime | None) -> datetime:
@@ -299,9 +300,20 @@ def credential_stamp(conn: sqlite3.Connection, user_id: int) -> str | None:
     other session that knew the old one. It reveals nothing about the
     password: it's a hash of a hash."""
     row = conn.execute("SELECT password_hash FROM users WHERE user_id = ?", (user_id,)).fetchone()
-    if row is None or row["password_hash"] is None:
-        return None
-    return hashlib.sha256(row["password_hash"].encode("utf-8")).hexdigest()[:16]
+    return _stamp(row["password_hash"] if row else None)
+
+
+def _stamp(password_hash: str | None) -> str | None:
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16] if password_hash else None
+
+
+def signed_in_user(conn: sqlite3.Connection, user_id: int) -> tuple[dict | None, str | None]:
+    """The person's name and their credential_stamp, in one query: every
+    page needs both. (None, None) if the account no longer exists."""
+    row = conn.execute("SELECT user_id, display_name, password_hash FROM users WHERE user_id = ?", (user_id,)).fetchone()
+    if row is None:
+        return None, None
+    return {"user_id": row["user_id"], "display_name": row["display_name"]}, _stamp(row["password_hash"])
 
 
 def change_display_name(conn: sqlite3.Connection, user_id: int, display_name: str) -> None:
@@ -319,12 +331,12 @@ def change_display_name(conn: sqlite3.Connection, user_id: int, display_name: st
 def memberships(conn: sqlite3.Connection, user_id: int) -> list[Membership]:
     rows = conn.execute(
         """
-        SELECT s.shop_id, s.name, m.role FROM memberships AS m
+        SELECT s.shop_id, s.name, m.role, s.default_reorder_level FROM memberships AS m
         JOIN shops AS s ON s.shop_id = m.shop_id
         WHERE m.user_id = ? ORDER BY s.name COLLATE NOCASE
         """, (user_id,),
     )
-    return [Membership(row["shop_id"], row["name"], row["role"]) for row in rows]
+    return [Membership(row["shop_id"], row["name"], row["role"], row["default_reorder_level"]) for row in rows]
 
 
 def role_in(conn: sqlite3.Connection, user_id: int, shop_id: int) -> str | None:

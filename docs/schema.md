@@ -178,7 +178,7 @@ The rule "a shop always keeps at least one owner" spans several rows, so it's en
 
 **Genre is plain text** rather than a separate table. This keeps queries simple. The app will offer a dropdown of existing genres to prevent variants like "fiction" vs "Fiction". Revisit if that proves insufficient.
 
-**Foreign keys must be switched on per connection.** SQLite ignores them by default. `database.get_connection()` runs `PRAGMA foreign_keys = ON` every time. A check in the testing log showed that without it, a sale line for a missing book is accepted.
+**Foreign keys must be switched on per connection.** SQLite ignores them by default. `database.get_connection()` runs `PRAGMA foreign_keys = ON` every time it opens a file (Turso always has them on). A check in the testing log showed that without it, a sale line for a missing book is accepted.
 
 ## Rules the schema cannot enforce (handled in application code)
 
