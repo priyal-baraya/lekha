@@ -34,9 +34,12 @@ def test_it_can_only_read_the_repository():
 
 
 def test_it_opens_the_hosted_app_with_the_pinned_playwright():
-    requirement = next(line for line in (PROJECT / "requirements-dev.txt").read_text(encoding="utf-8").splitlines()
-                       if line.startswith("playwright=="))
-    assert requirement.split()[0] in WORKFLOW            # same version as the screenshots use
+    """The version is read from requirements-dev.txt, never written twice:
+    when it was, Dependabot's Playwright updates failed the tests."""
+    pattern = re.search(r"grep -oE '([^']+)' requirements-dev\.txt", WORKFLOW).group(1)
+    requirements = (PROJECT / "requirements-dev.txt").read_text(encoding="utf-8")
+    assert len(re.findall(pattern, requirements, flags=re.MULTILINE)) == 1      # exactly one version to install
+    assert not re.search(r"playwright==\d", WORKFLOW)
     assert "python scripts/wake_app.py https://lekha-bookshops.streamlit.app/" in WORKFLOW
 
 
