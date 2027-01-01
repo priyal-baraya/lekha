@@ -1,8 +1,11 @@
 # Keeps the hosted Lekha awake. Streamlit Community Cloud puts an app to
 # sleep after 12 hours without visitors, so this opens it in a headless
-# browser every 8 hours (scripts/wake_app.py). It only opens the sign-in
+# browser every 3 hours (scripts/wake_app.py). It only opens the sign-in
 # page: it never signs in and reads no data. Free on GitHub's plan for
 # public repositories.
+#
+# Why so often: GitHub starts scheduled runs hours late, and skips some.
+# At every 8 hours the gaps reached 14 hours and Lekha fell asleep.
 #
 # GitHub pauses scheduled workflows in a repository with no activity for
 # 60 days; it emails the owner first, and one click turns it back on.
@@ -11,7 +14,7 @@ name: Keep Lekha awake
 
 on:
   schedule:
-    - cron: "17 */8 * * *"    # 00:17, 08:17 and 16:17 UTC
+    - cron: "17 */3 * * *"    # 00:17, 03:17, 06:17 ... 21:17 UTC
   workflow_dispatch:           # or start it by hand from the Actions tab
 
 permissions:

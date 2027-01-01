@@ -773,3 +773,7 @@ Also opened every page with awkward data: a 300-letter title, a title made of HT
 ### Fewer trips to Turso: **662 passed**, twice
 
 8 new tests: the most requests each of the seven pages may make, and foreign keys still enforced. Every page opened in a browser before and after on the same shop: the same figures. The waiting package updates (Streamlit 1.69.0, pandas 3.1.2, Authlib 1.10.0, Playwright 1.66.1) were tried together in a separate environment: all 662 pass twice and the pages look the same.
+
+### Keeping awake, more often: **662 passed**, twice
+
+The schedule test now asks that two missed runs in a row still fit inside the 12-hour sleep. It failed on every 8 hours and passes on every 3. The asleep path, which couldn't be tried in December, has now worked on GitHub: "It was asleep; woke it up." on 1 January, and the sign-in page opened.

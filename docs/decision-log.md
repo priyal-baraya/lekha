@@ -983,3 +983,5 @@ Applied to the app the same day: the theme, the stylesheet's tokens, the sign-in
 | Settings | 10 | 4 |
 
 What went: asking for foreign keys on each connection (Turso always has them on, and gives each request a fresh connection, so asking did nothing); a query per book cover (the best-sellers query now brings the cover and stock); Insights fetching the same totals, genres and best sellers up to three times; and three separate accounts connections at the start of every page (now one). The pages show exactly what they did. `tests/test_requests.py` fails if a page starts asking for more.
+
+**Keeping awake, more often (1 Jan 2027):** the job now runs every 3 hours instead of 8. Streamlit does count its visits, but GitHub starts scheduled runs hours late and skips some: on several days in December only one or two of the three ran. Of the 40 gaps between runs from 17 to 31 December, 5 were over 12 hours (the longest 14), and Lekha was asleep after 2 of them. It was asleep again on 1 January. At every 3 hours, two runs in a row can be missed. GitHub gives no promise about timing, so a long enough run of misses could still let it sleep; the next run wakes it.

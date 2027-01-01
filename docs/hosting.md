@@ -74,7 +74,7 @@ Follow [setup.md](setup.md#optional-google-sign-in), with the hosted address: th
 
 ## Keeping it awake
 
-`.github/workflows/wake.yml` opens Lekha every 8 hours, in a headless browser on GitHub's computers (free for public repositories), so it doesn't reach the 12 hours without visitors that put it to sleep. A real browser is used because a visit only counts when the page opens its live connection, as a person's would. If the app is asleep anyway, the job presses "Yes, get this app back up!" and waits for the sign-in page. It never signs in and reads no data.
+`.github/workflows/wake.yml` opens Lekha every 3 hours, in a headless browser on GitHub's computers (free for public repositories), so it doesn't reach the 12 hours without visitors that put it to sleep. GitHub often starts these runs hours late and skips some, which is why it's far more often than every 12 hours. A real browser is used because a visit only counts when the page opens its live connection, as a person's would. If the app is asleep anyway, the job presses "Yes, get this app back up!" and waits for the sign-in page. It never signs in and reads no data.
 
 - **Run it by hand:** on GitHub, **Actions → Keep Lekha awake → Run workflow**.
 - **Did it work?** Each run shows a tick or a cross in the Actions tab; it prints "It was awake." or "It was asleep; woke it up.". A cross means the sign-in page didn't appear in time: open the app and check **Manage app**.
