@@ -17,13 +17,14 @@ def load_script():
     return module
 
 
-def test_it_runs_well_inside_the_twelve_hour_sleep():
-    """Community Cloud sleeps after 12 hours without visitors."""
+def test_two_missed_runs_in_a_row_still_beat_the_twelve_hour_sleep():
+    """Community Cloud sleeps after 12 hours without visitors, and GitHub
+    starts scheduled runs late or skips them. Every 8 hours wasn't enough."""
     cron = re.search(r'cron: "([^"]+)"', WORKFLOW).group(1)
     minute, hour, *rest = cron.split()
     assert rest == ["*", "*", "*"]
     every = int(hour.removeprefix("*/"))
-    assert hour.startswith("*/") and every <= 11
+    assert hour.startswith("*/") and every * 3 < 12
     assert "workflow_dispatch:" in WORKFLOW              # can also be started by hand
 
 
