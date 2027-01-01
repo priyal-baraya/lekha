@@ -1,4 +1,4 @@
--- Books ranked by copies sold, with their revenue.
+-- Books ranked by copies sold, with their revenue, cover and stock now.
 --
 -- RANK() is a window function: it looks across all the grouped rows to
 -- number them, giving tied books the same rank and skipping the next
@@ -10,9 +10,11 @@ SELECT book_id,
        title,
        author,
        genre,
+       cover_id,
+       stock_quantity,
        SUM(quantity)      AS copies,
        SUM(revenue_paise) AS revenue_paise,
        RANK() OVER (ORDER BY SUM(quantity) DESC) AS copies_rank
 FROM period_lines
-GROUP BY book_id, title, author, genre
+GROUP BY book_id, title, author, genre, cover_id, stock_quantity
 ORDER BY copies_rank, revenue_paise DESC, title

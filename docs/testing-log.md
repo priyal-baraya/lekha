@@ -769,3 +769,7 @@ Each problem was made to happen first, then given a failing test, then fixed. Th
 The first fix passed its tests but still recorded 2 sales in the browser: the tests had assumed the first click stops before the second starts. The tests now cover both.
 
 Also opened every page with awkward data: a 300-letter title, a title made of HTML and Markdown, Hindi titles, a free book and a ₹99,999.99 one. No errors, and nothing wider than the page.
+
+### Fewer trips to Turso: **662 passed**, twice
+
+8 new tests: the most requests each of the seven pages may make, and foreign keys still enforced. Every page opened in a browser before and after on the same shop: the same figures. The waiting package updates (Streamlit 1.69.0, pandas 3.1.2, Authlib 1.10.0, Playwright 1.66.1) were tried together in a separate environment: all 662 pass twice and the pages look the same.

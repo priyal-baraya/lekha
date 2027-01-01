@@ -136,7 +136,13 @@ def get_connection(db_path: Path | str | None = None) -> sqlite3.Connection:
     use so they never touch a real file.
     """
     target = db_path or database_path()
-    connection = _turso_connection(target) or sqlite3.connect(target)
+    remote = _turso_connection(target)
+    if remote is not None:
+        # Turso always enforces foreign keys (scripts/check_turso.py checks),
+        # and each request there gets a fresh connection, so the setting
+        # below would cost a round trip on every page and do nothing.
+        return remote
+    connection = sqlite3.connect(target)
     # Rows behave like dictionaries: row["title"] instead of row[2].
     connection.row_factory = sqlite3.Row
     # SQLite ignores foreign keys unless this is switched on for every

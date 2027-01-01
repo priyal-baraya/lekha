@@ -121,9 +121,10 @@ def remember_new_password() -> None:
         st.session_state[STAMP] = accounts.credential_stamp(acc, user_id())
 
 
-def check_still_valid() -> None:
+def check_still_valid(current_stamp: str | None) -> None:
     """Sign this tab out if it has been idle too long or the password
-    changed elsewhere. Called by app.py at the start of every page run."""
+    changed elsewhere (its credential_stamp is no longer the one this tab
+    signed in with). Called by app.py at the start of every page run."""
     if user_id() is None:
         return
     now = time.monotonic()
@@ -131,9 +132,7 @@ def check_still_valid() -> None:
     if now - last_seen > IDLE_MINUTES * 60:
         log.info("Account %s signed out after %s idle minutes", user_id(), IDLE_MINUTES)
         sign_out(f"You were signed out after {IDLE_MINUTES} minutes without any activity. Sign in again.")
-    with connect_accounts() as acc:
-        current = accounts.credential_stamp(acc, user_id())
-    if st.session_state.get(METHOD) == "password" and current != st.session_state.get(STAMP):
+    if st.session_state.get(METHOD) == "password" and current_stamp != st.session_state.get(STAMP):
         log.info("Account %s signed out: its password changed", user_id())
         sign_out("Your password was changed, so you were signed out. Sign in with the new password.")
     st.session_state[LAST_SEEN] = now

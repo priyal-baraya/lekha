@@ -12,7 +12,6 @@ import pytest
 
 from services.analytics import (
     Period,
-    add_covers,
     best_sellers,
     chart_grain,
     chart_period,
@@ -292,6 +291,6 @@ def test_only_the_week_still_running_is_partial(sample_db):
     assert list(table["partial"]) == [False, False, False, True]      # 28 Sep, 5, 12 and 19 Oct
 
 
-def test_add_covers_gives_each_best_seller_its_cover(sample_db):
-    rows = add_covers(sample_db, best_sellers(sample_db, OCT)[:3])
-    assert all("cover_id" in row for row in rows)
+def test_each_best_seller_comes_with_its_cover_and_stock(sample_db):
+    rows = best_sellers(sample_db, OCT)[:3]
+    assert all("cover_id" in row and row["stock_quantity"] >= 0 for row in rows)

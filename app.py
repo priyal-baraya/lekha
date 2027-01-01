@@ -77,12 +77,10 @@ def choose_current_shop(memberships: list[accounts.Membership]) -> accounts.Memb
     read fresh, so a changed role or removal takes effect immediately."""
     chosen = st.session_state.get(session.SHOP)
     current = next((m for m in memberships if m.shop_id == chosen), memberships[0])
-    with connect_accounts() as acc:
-        shop = accounts.get_shop(acc, current.shop_id)
     st.session_state[session.SHOP] = current.shop_id
     st.session_state[session.ROLE] = current.role
-    st.session_state[session.SHOP_NAME] = shop["name"]
-    st.session_state[session.DEFAULT_REORDER] = shop["default_reorder_level"]
+    st.session_state[session.SHOP_NAME] = current.shop_name
+    st.session_state[session.DEFAULT_REORDER] = current.default_reorder_level
     return current
 
 
@@ -105,15 +103,15 @@ started = time.perf_counter()
 page_title = "Sign in"
 try:
     sign_in_from_google()
-    session.check_still_valid()      # idle too long, or password changed elsewhere
     user_id = session.user_id()
     user = None
     if user_id is not None:
         with connect_accounts() as acc:
-            user = accounts.get_user(acc, user_id)
+            user, stamp = accounts.signed_in_user(acc, user_id)
             memberships = accounts.memberships(acc, user_id)
         if user is None:            # the account no longer exists
             session.sign_out()
+        session.check_still_valid(stamp)      # idle too long, or password changed elsewhere
 
     if user is None:
         # Signed out: the sign-in page is the only page that exists.

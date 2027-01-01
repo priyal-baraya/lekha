@@ -29,7 +29,7 @@ ui.show_flash()
 me, shop_id = session.user_id(), st.session_state[session.SHOP]
 with connect_accounts() as acc:
     members = accounts.team(acc, me, shop_id)
-    shop_name = accounts.get_shop(acc, shop_id)["name"]
+shop_name = session.shop_name() or ""        # read fresh by app.py on this same run
 
 
 def joined(when: str) -> str:
