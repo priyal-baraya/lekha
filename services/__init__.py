@@ -15,3 +15,9 @@ class ValidationError(Exception):
     def __init__(self, errors: list[str]):
         super().__init__("; ".join(errors))
         self.errors = errors
+
+
+# The largest stock, count or reorder level accepted. Far above any
+# bookshop's; it stops a slip of the finger (or a pasted ISBN) from being
+# saved as a quantity and breaking every total.
+MAX_WHOLE_NUMBER = 100_000

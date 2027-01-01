@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from services import clock
 from services.money import format_rupees_whole
 
 SQL_DIR = Path(__file__).parent.parent / "sql" / "analytics"
@@ -283,7 +284,7 @@ def revenue_over_time(
     """
     if grain not in GRAINS:
         raise ValueError(f"Unknown grain: {grain}")
-    today = today or date.today()
+    today = today or clock.now().date()
     found = pd.DataFrame(
         _query(conn, "revenue_over_time", period, genre, grain=grain),
         columns=["bucket_start", "revenue_paise", "copies", "transactions"],

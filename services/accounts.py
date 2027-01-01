@@ -25,7 +25,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from services import ValidationError
+from services import MAX_WHOLE_NUMBER, ValidationError, clock
 from services.permissions import ROLES, can
 
 # Security events go to the terminal Lekha runs in, under "lekha.security".
@@ -61,7 +61,7 @@ class Membership:
 
 
 def _now(now: datetime | None) -> datetime:
-    return (now or datetime.now()).replace(microsecond=0)
+    return (now or clock.now()).replace(microsecond=0)
 
 
 def _text(moment: datetime) -> str:
@@ -139,13 +139,18 @@ def _check_display_name(display_name: str, errors: list[str]) -> None:
         errors.append(f"A name is at most {MAX_NAME_LENGTH} characters.")
 
 
-def _record_failure(conn: sqlite3.Connection, user_id: int, failed_logins: int, now: datetime) -> str | None:
-    """Count one wrong password. Returns the lock message once the account locks."""
-    failed = failed_logins + 1
-    locked = _text(now + timedelta(minutes=LOCK_MINUTES)) if failed >= MAX_FAILED_LOGINS else None
+def _record_failure(conn: sqlite3.Connection, user_id: int, now: datetime) -> str | None:
+    """Count one wrong password. Returns the lock message once the account locks.
+
+    The database adds one to its own count, so wrong passwords tried at the
+    same moment are all counted."""
     with conn:
-        conn.execute("UPDATE users SET failed_logins = ?, locked_until = ? WHERE user_id = ?",
-                     (0 if locked else failed, locked, user_id))
+        conn.execute("UPDATE users SET failed_logins = failed_logins + 1 WHERE user_id = ?", (user_id,))
+        failed = conn.execute("SELECT failed_logins FROM users WHERE user_id = ?", (user_id,)).fetchone()[0]
+        locked = failed >= MAX_FAILED_LOGINS
+        if locked:
+            conn.execute("UPDATE users SET failed_logins = 0, locked_until = ? WHERE user_id = ?",
+                         (_text(now + timedelta(minutes=LOCK_MINUTES)), user_id))
     if locked:
         log.warning("Account %s locked after %s wrong passwords", user_id, MAX_FAILED_LOGINS)
         return f"Too many wrong passwords. Try again after {now + timedelta(minutes=LOCK_MINUTES):%H:%M}."
@@ -188,7 +193,7 @@ def authenticate(conn: sqlite3.Connection, username: str, password: str, now: da
     now = _now(now)
     password = (password or "")[:MAX_PASSWORD_LENGTH + 1]   # never hash something enormous
     user = conn.execute(
-        "SELECT user_id, password_hash, failed_logins, locked_until FROM users WHERE username = ?",
+        "SELECT user_id, password_hash, locked_until FROM users WHERE username = ?",
         ((username or "").strip()[:64],),
     ).fetchone()
     if user is None or user["password_hash"] is None:
@@ -201,7 +206,7 @@ def authenticate(conn: sqlite3.Connection, username: str, password: str, now: da
         raise SignInError(locked)
     if not verify_password(password, user["password_hash"]):
         log.info("Failed sign-in for account %s", user["user_id"])
-        raise SignInError(_record_failure(conn, user["user_id"], user["failed_logins"], now)
+        raise SignInError(_record_failure(conn, user["user_id"], now)
                           or "The username or password is incorrect.")
     with conn:
         conn.execute("UPDATE users SET failed_logins = 0, locked_until = NULL WHERE user_id = ?", (user["user_id"],))
@@ -263,7 +268,7 @@ def change_password(conn: sqlite3.Connection, user_id: int, current: str, new: s
     """
     now = _now(now)
     user = conn.execute(
-        "SELECT username, display_name, password_hash, failed_logins, locked_until FROM users WHERE user_id = ?",
+        "SELECT username, display_name, password_hash, locked_until FROM users WHERE user_id = ?",
         (user_id,),
     ).fetchone()
     if user is None or user["password_hash"] is None:
@@ -273,7 +278,7 @@ def change_password(conn: sqlite3.Connection, user_id: int, current: str, new: s
         raise ValidationError([locked])
     if not verify_password((current or "")[:MAX_PASSWORD_LENGTH + 1], user["password_hash"]):
         log.info("Wrong current password when changing the password of account %s", user_id)
-        raise ValidationError([_record_failure(conn, user_id, user["failed_logins"], now)
+        raise ValidationError([_record_failure(conn, user_id, now)
                                or "Your current password is incorrect."])
     errors = []
     _check_new_password(new, user["username"], errors, user["display_name"])
@@ -391,6 +396,8 @@ def update_shop_settings(conn: sqlite3.Connection, actor_id: int, shop_id: int, 
     name = _shop_name(name)
     if isinstance(default_reorder_level, bool) or not isinstance(default_reorder_level, int) or default_reorder_level < 0:
         raise ValidationError(["The default reorder level is a whole number, 0 or more."])
+    if default_reorder_level > MAX_WHOLE_NUMBER:
+        raise ValidationError(["The default reorder level is at most 1,00,000."])
     with conn:
         conn.execute("UPDATE shops SET name = ?, default_reorder_level = ? WHERE shop_id = ?",
                      (name, default_reorder_level, shop_id))
@@ -440,11 +447,12 @@ def redeem_invitation(conn: sqlite3.Connection, user_id: int, code: str, now: da
         raise ValidationError(["You're already part of this shop."])
     with conn:   # mark the code used and add the member together
         used = conn.execute(
-            "UPDATE invitations SET used_by = ?, used_at = ? WHERE invitation_id = ? AND used_at IS NULL",
+            "UPDATE invitations SET used_by = ?, used_at = ?"
+            " WHERE invitation_id = ? AND used_at IS NULL AND revoked_at IS NULL",
             (user_id, _text(now), invite["invitation_id"]),
         ).rowcount
-        if used == 0:   # someone else used it a moment ago
-            raise ValidationError(["That invite code has already been used. Ask the owner for a new one."])
+        if used == 0:   # used or cancelled a moment ago
+            raise ValidationError(["That invite code can't be used any more. Ask the owner for a new one."])
         conn.execute("INSERT INTO memberships (shop_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)",
                      (invite["shop_id"], user_id, invite["role"], _text(now)))
     log.info("Account %s joined shop %s as %s with an invite code", user_id, invite["shop_id"], invite["role"])
@@ -489,6 +497,11 @@ def _owner_count(conn, shop_id: int) -> int:
     return conn.execute("SELECT COUNT(*) FROM memberships WHERE shop_id = ? AND role = 'owner'", (shop_id,)).fetchone()[0]
 
 
+# change_role and remove_member count the owners inside the change itself, so
+# two owners stepping down at the same moment can't both succeed.
+_LAST_OWNER = "A shop needs at least one owner. Make someone else an owner first."
+
+
 def change_role(conn: sqlite3.Connection, actor_id: int, shop_id: int, user_id: int, role: str) -> None:
     _require(conn, actor_id, shop_id, "manage_team")
     if role not in ROLES:
@@ -496,10 +509,18 @@ def change_role(conn: sqlite3.Connection, actor_id: int, shop_id: int, user_id: 
     current = role_in(conn, user_id, shop_id)
     if current is None:
         raise ValidationError(["That person isn't part of this shop."])
-    if current == "owner" and role != "owner" and _owner_count(conn, shop_id) == 1:
-        raise ValidationError(["A shop needs at least one owner. Make someone else an owner first."])
+    if current == role:
+        return
+    if current == "owner" and _owner_count(conn, shop_id) == 1:
+        raise ValidationError([_LAST_OWNER])
     with conn:
-        conn.execute("UPDATE memberships SET role = ? WHERE shop_id = ? AND user_id = ?", (role, shop_id, user_id))
+        changed = conn.execute(
+            """
+            UPDATE memberships SET role = ? WHERE shop_id = ? AND user_id = ? AND (role <> 'owner' OR
+                (SELECT COUNT(*) FROM memberships AS m WHERE m.shop_id = memberships.shop_id AND m.role = 'owner') > 1)
+            """, (role, shop_id, user_id)).rowcount
+    if changed == 0:
+        raise ValidationError([_LAST_OWNER])
     log.info("Account %s made account %s %s of shop %s", actor_id, user_id, role, shop_id)
 
 
@@ -509,7 +530,13 @@ def remove_member(conn: sqlite3.Connection, actor_id: int, shop_id: int, user_id
     if current is None:
         raise ValidationError(["That person isn't part of this shop."])
     if current == "owner" and _owner_count(conn, shop_id) == 1:
-        raise ValidationError(["A shop needs at least one owner. Make someone else an owner first."])
+        raise ValidationError([_LAST_OWNER])
     with conn:
-        conn.execute("DELETE FROM memberships WHERE shop_id = ? AND user_id = ?", (shop_id, user_id))
+        removed = conn.execute(
+            """
+            DELETE FROM memberships WHERE shop_id = ? AND user_id = ? AND (role <> 'owner' OR
+                (SELECT COUNT(*) FROM memberships AS m WHERE m.shop_id = memberships.shop_id AND m.role = 'owner') > 1)
+            """, (shop_id, user_id)).rowcount
+    if removed == 0:
+        raise ValidationError([_LAST_OWNER])
     log.info("Account %s removed account %s from shop %s", actor_id, user_id, shop_id)

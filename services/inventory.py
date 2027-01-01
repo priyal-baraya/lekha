@@ -8,7 +8,7 @@ also need sales speed and delivery times, which belong to later analysis.
 import sqlite3
 from datetime import datetime
 
-from services import ValidationError
+from services import MAX_WHOLE_NUMBER, ValidationError, clock
 from services.books import STOCK_STATUS_SQL
 
 MAX_NOTE_LENGTH = 300     # a sentence or two; stops a whole page being pasted in
@@ -74,6 +74,8 @@ def correct_stock(
         errors.append("The counted quantity must be a whole number.")
     elif counted_quantity < 0:
         errors.append("The counted quantity can't be negative.")
+    elif counted_quantity > MAX_WHOLE_NUMBER:
+        errors.append("The counted quantity is at most 1,00,000.")
     elif counted_quantity == expected_quantity:
         errors.append("The count matches the current stock, so there is nothing to correct.")
     if reason not in REASONS:
@@ -86,7 +88,7 @@ def correct_stock(
     if errors:
         raise ValidationError(errors)
 
-    adjusted_at = (now or datetime.now()).strftime("%Y-%m-%d %H:%M:%S")
+    adjusted_at = (now or clock.now()).strftime("%Y-%m-%d %H:%M:%S")
 
     # One transaction: both statements succeed together or neither does.
     with conn:

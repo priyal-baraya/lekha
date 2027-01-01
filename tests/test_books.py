@@ -11,6 +11,7 @@ from services.books import (
     count_books,
     find_same_title_and_author,
     get_book,
+    isbn_forms,
     list_genres,
     search_books,
     update_book,
@@ -233,3 +234,45 @@ def test_reorder_level_for_every_book_must_be_a_whole_number(sample_db):
     for bad in (-1, 2.5, "3", True):
         with pytest.raises(ValidationError):
             set_reorder_level_for_all(sample_db, bad)
+
+
+# ---------- Found in the January 2027 review ----------
+
+def test_the_same_edition_is_refused_whichever_isbn_is_typed(empty_db):
+    """0306406152 and 9780306406157 are one book: ISBN-10 and ISBN-13 forms of the same number."""
+    add_book(empty_db, BookInput(title="Ten", author="A", genre="Fiction", isbn="0306406152", selling_price="100"))
+    with pytest.raises(ValidationError) as problem:
+        add_book(empty_db, BookInput(title="Ten", author="A", genre="Fiction", isbn="978-0306406157", selling_price="100"))
+    assert problem.value.errors == ['ISBN 9780306406157 already belongs to "Ten".']
+    assert [book["title"] for book in search_books(empty_db, "978 0306406157")] == ["Ten"]
+
+
+@pytest.mark.parametrize("isbn, forms", [
+    ("0306406152", ("0306406152", "9780306406157")),
+    ("9780306406157", ("9780306406157", "0306406152")),
+    ("080442957X", ("080442957X", "9780804429573")),
+    ("9780804429573", ("9780804429573", "080442957X")),
+    ("9791234567896", ("9791234567896",)),               # 979 numbers have no 10-digit form
+])
+def test_isbn_forms(isbn, forms):
+    assert isbn_forms(isbn) == forms
+
+
+def test_an_isbn_in_devanagari_digits_is_read_as_a_number(empty_db):
+    book = add_book(empty_db, BookInput(title="Deva", author="A", genre="Fiction", isbn="९७८०३०६४०६१५७", selling_price="100"))
+    assert get_book(empty_db, book)["isbn"] == "9780306406157"
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"selling_price": 1e30}, "Selling price: Amounts are at most ₹10,00,000."),
+    ({"selling_price": "1000000.01"}, "Selling price: Amounts are at most ₹10,00,000."),
+    ({"cost_price": 1e300}, "Cost price: Amounts are at most ₹10,00,000."),
+    ({"stock_quantity": 10**20}, "Opening stock is at most 1,00,000."),
+    ({"reorder_level": 100_001}, "Reorder level is at most 1,00,000."),
+])
+def test_impossibly_large_numbers_are_refused_politely(empty_db, changes, message):
+    """These crashed the page, or broke every total on Insights."""
+    details = {"title": "Big", "author": "A", "genre": "Fiction", "selling_price": "100", **changes}
+    with pytest.raises(ValidationError) as problem:
+        add_book(empty_db, BookInput(**details))
+    assert problem.value.errors == [message]

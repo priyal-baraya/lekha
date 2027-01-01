@@ -9,10 +9,12 @@ Streamlit:
 """
 
 import sqlite3
+import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from services.books import clean_isbn, search_books
+from services.books import clean_isbn, find_by_isbn, search_books
 from services.sales import SaleLine
 
 TILL_RESULTS = 6                     # matches shown at once; the rest are counted
@@ -37,11 +39,8 @@ def till_search(conn: sqlite3.Connection, text: str, limit: int = TILL_RESULTS) 
         return TillSearch([], 0)
     isbn = clean_isbn(text)
     if isbn and isbn[:-1].isdigit() and len(isbn) in (10, 13):
-        row = conn.execute("SELECT book_id FROM books WHERE isbn = ?", (isbn,)).fetchone()
-        if row is None:
-            return TillSearch([], 0, by_isbn=True)
-        book = next(b for b in search_books(conn) if b["book_id"] == row["book_id"])
-        return TillSearch([book], 1, by_isbn=True)
+        book = find_by_isbn(conn, isbn)
+        return TillSearch([book] if book else [], 1 if book else 0, by_isbn=True)
     matches = search_books(conn, text)
     return TillSearch(matches[:limit], len(matches))
 
@@ -67,9 +66,13 @@ def _copies(n: int) -> str:
 
 @dataclass
 class Basket:
-    """The sale being built, kept in the browser session until it's recorded."""
+    """The sale being built, kept in the browser session until it's recorded,
+    and the last one recorded, for Undo."""
 
     lines: dict[int, BasketLine] = field(default_factory=dict)
+    when: datetime | None = None         # a time chosen for a sale entered afterwards; None is now
+    last_sale: dict | None = None        # sale_id, copies, total_paise, undone
+    _selling: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def __bool__(self) -> bool:
         return bool(self.lines)
@@ -99,6 +102,7 @@ class Basket:
                 book["book_id"], book["title"], book.get("author"), book.get("cover_id"),
                 book["selling_price_paise"], 1, book["stock_quantity"])
             return None
+        line.in_stock = book["stock_quantity"]          # it may have changed since the first copy
         return self.more(book["book_id"])
 
     def more(self, book_id: int) -> str | None:
@@ -118,6 +122,22 @@ class Basket:
 
     def clear(self) -> None:
         self.lines.clear()
+
+    def sell(self, save: Callable[[list[SaleLine], datetime | None], int]) -> None:
+        """Record the sale with save(lines, when), then empty the basket and
+        remember the sale. If save() refuses, the basket is left as it was.
+
+        A second click on Record sale runs this again while the first is
+        still saving (services/once.py). It waits, then finds the basket
+        empty, so the sale is recorded once."""
+        with self._selling:
+            if not self.lines:
+                return
+            sale_id = save(self.sale_lines(), self.when)
+            self.last_sale = {"sale_id": sale_id, "copies": self.copies, "total_paise": self.total_paise,
+                              "undone": False}
+            self.when = None
+            self.clear()
 
     def sale_lines(self) -> list[SaleLine]:
         return [SaleLine(line.book_id, line.quantity, line.unit_price_paise) for line in self.lines.values()]

@@ -316,7 +316,7 @@ def render_add_form(conn, found: dict | None) -> None:
         openlibrary_key=found.get("openlibrary_key"),
     )
     try:
-        book_id = add_book(conn, data)
+        book_id = session.once(("book", version), lambda: add_book(conn, data))     # even if clicked twice
     except ValidationError as problem:
         ui.show_errors(problem.errors)  # the typed values stay in the form
         return

@@ -293,7 +293,11 @@ def test_recent_sales_list_the_books_and_cancel_with_a_reason(data_dir):
     bodies = html_bodies(app)
     assert "Malgudi Days ×2" in bodies and "Showing the last" not in bodies
     assert "The copies go back into stock" not in bodies
-    app.text_input(key="cancel_reason").set_value("Customer changed their mind")
+    app.text_input(key="cancel_reason_0").set_value("Customer changed their mind")
+    app.button(key="FormSubmitter:cancel_sale-Cancel sale").click().run()
+    assert "Choose the sale to cancel." in shown(app.error[0].value)            # none is chosen for you
+    assert stock(shop_file, ids["malgudi"]) == 3
+    app.selectbox(key="cancel_sale_id_0").select(1)
     app.button(key="FormSubmitter:cancel_sale-Cancel sale").click().run()
     assert not app.exception
     assert "Sale #1 cancelled. Copies returned to stock: Malgudi Days ×2." in all_text(app) + html_bodies(app)
@@ -1057,3 +1061,155 @@ def test_searching_open_library_lists_real_matches(empty_shop, open_library):
     assert "This is the book in general, not a particular edition" in text
     assert app.text_input(key="add_isbn_1").value == ""          # no ISBN guessed for a work
     assert app.text_input(key="add_publisher_1").value == ""     # no edition facts guessed
+
+
+# ---------- A second click while the first is still saving (January 2027 review) ----------
+
+@pytest.fixture
+def second_click(monkeypatch):
+    """Stop the page the way Streamlit does when a button is clicked again
+    while the first click is still being handled: right after something is
+    saved, the next time the page touches st.session_state. The test then
+    clicks the button again, as the restarted page would see it.
+
+    (Seen in a real browser on 1 Jan 2027: one double click on Record sale
+    saved two sales.)"""
+    from streamlit.runtime.scriptrunner_utils.exceptions import StopException
+    from streamlit.runtime.state.session_state_proxy import SessionStateProxy
+
+    armed = []
+
+    def stop_if_armed(name):
+        real = getattr(SessionStateProxy, name)
+
+        def wrapped(self, *args, **kwargs):
+            if armed:
+                armed.clear()
+                raise StopException()
+            return real(self, *args, **kwargs)
+        monkeypatch.setattr(SessionStateProxy, name, wrapped)
+
+    for name in ("__getitem__", "__setitem__", "__delitem__"):
+        stop_if_armed(name)
+
+    def after(module, function: str) -> None:
+        real = getattr(module, function)
+
+        def save_then_stop(*args, **kwargs):
+            result = real(*args, **kwargs)
+            if not after.done:
+                after.done = True
+                armed.append(True)
+            return result
+        after.done = False
+        monkeypatch.setattr(module, function, save_then_stop)
+    return after
+
+
+def test_clicking_record_sale_twice_records_one_sale(data_dir, second_click):
+    from services import sales
+
+    owner, shop_file, ids = till_shop()
+    app = open_till(owner)
+    find(app, "train")
+    second_click(sales, "record_sale")
+    button = app.button(key="till_record")
+    button.click().run()
+    assert second_click.done
+    button.click().run()                            # the restarted page still has the click
+    assert not app.exception
+    with connect(shop_file) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM sales").fetchone()[0] == 1
+    assert stock(shop_file, ids["train"]) == 7
+    assert "Sale #1 recorded." in html_bodies(app) and "The basket is empty." in html_bodies(app)
+
+
+def test_clicking_add_book_twice_adds_one_book(empty_shop, second_click):
+    from services import books
+
+    app = run_page("books")
+    app.session_state["books_tab"], app.session_state["add_method"] = "Add a book", "manual"
+    app.run()
+    app.text_input(key="add_title_0").set_value("Only One")
+    app.text_input(key="add_author_0").set_value("Someone")
+    app.selectbox(key="add_genre_0").select("Fiction")
+    app.number_input(key="add_price_0").set_value(100.0)
+    second_click(books, "add_book")
+    button = app.button(key="FormSubmitter:add_book_form_0-Add book")
+    button.click().run()
+    assert second_click.done
+    button.click().run()
+    assert not app.exception and not app.error
+    with connect(empty_shop) as conn:
+        assert [row[0] for row in conn.execute("SELECT title FROM books")] == ["Only One"]
+    assert "Added “Only One” to the catalogue." in all_text(app).replace("\\", "")
+
+
+def test_clicking_create_account_then_create_shop_twice(data_dir, second_click):
+    app = run_app()
+    for label, value in (("Your name", "Priya"), ("Choose a username", "priya"),
+                         ("Choose a password", PASSWORD), ("Confirm password", PASSWORD)):
+        field(app, label).set_value(value)
+    second_click(accounts, "create_user")
+    button = app.button(key="FormSubmitter:sign_up-Create account")
+    button.click().run()
+    assert second_click.done
+    button.click().run()
+    assert not app.exception and not app.error        # not "That username is taken"
+    assert "Start a shop" in all_text(app)
+
+    field(app, "Shop name").set_value("Kitaab Corner")
+    second_click(accounts, "create_shop")
+    button = app.button(key="FormSubmitter:create_shop-Create shop")
+    button.click().run()
+    assert second_click.done
+    button.click().run()
+    assert not app.exception and not app.error        # not "You already have a shop called…"
+    with connect_accounts() as acc:
+        assert [m.shop_name for m in accounts.memberships(acc, 1)] == ["Kitaab Corner"]
+
+
+def test_clicking_cancel_sale_twice_cancels_only_that_sale(data_dir, second_click):
+    from services import sales
+
+    owner, shop_file, ids = till_shop()
+    with connect(shop_file) as conn:
+        for _ in range(3):
+            record_sale(conn, [SaleLine(ids["malgudi"], 1, 30_000)], recorded_by=owner)
+    app = open_till(owner)
+    app.session_state["sales_view"] = "Recent sales"
+    app.run()
+    app.selectbox(key="cancel_sale_id_0").select(3)
+    app.text_input(key="cancel_reason_0").set_value("Returned")
+    second_click(sales, "cancel_sale")
+    button = app.button(key="FormSubmitter:cancel_sale-Cancel sale")
+    button.click().run()
+    assert second_click.done
+    button.click().run()
+    assert not app.exception and not app.error
+    with connect(shop_file) as conn:
+        assert [row[0] for row in conn.execute("SELECT status FROM sales ORDER BY sale_id")] == [
+            "completed", "completed", "cancelled"]
+    assert "Sale #3 cancelled." in all_text(app).replace("\\", "")
+
+
+def test_older_sales_can_be_reached_and_cancelled(data_dir):
+    """Only the latest 20 could be seen or cancelled."""
+    owner, shop_file, ids = till_shop()
+    with connect(shop_file) as conn:
+        conn.execute("UPDATE books SET stock_quantity = 100")
+        conn.commit()
+        for _ in range(25):
+            record_sale(conn, [SaleLine(ids["malgudi"], 1, 30_000)], recorded_by=owner)
+    app = open_till(owner)
+    app.session_state["sales_view"] = "Recent sales"
+    app.run()
+    assert "#6<" in html_bodies(app) and "#5<" not in html_bodies(app)
+    app.button(key="recent_more").click().run()
+    assert "#1<" in html_bodies(app)
+    assert not any(button.key == "recent_more" for button in app.button)      # nothing older left
+    app.selectbox(key="cancel_sale_id_0").select(1)
+    app.text_input(key="cancel_reason_0").set_value("Returned")
+    app.button(key="FormSubmitter:cancel_sale-Cancel sale").click().run()
+    with connect(shop_file) as conn:
+        assert conn.execute("SELECT status FROM sales WHERE sale_id = 1").fetchone()[0] == "cancelled"

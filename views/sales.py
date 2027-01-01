@@ -27,7 +27,7 @@ from services.till import UNDO_REASON, Basket, recorded_as, till_search
 from ui import components as ui
 from ui import session
 
-RECENT_SALES = 20
+RECENT_SALES = 20               # shown at first, and added by each "Show more"
 
 basket = st.session_state.get("basket")
 if not isinstance(basket, Basket):           # first visit, or left over from an older version
@@ -67,7 +67,7 @@ def render_find(conn) -> None:
         if result.total == 1:                                   # one match: add it
             problem = basket.add(result.books[0])
             st.session_state.pop("till_results_for", None)
-            st.session_state.pop("till_last_sale", None)
+            basket.last_sale = None
             if problem:
                 say("restock" if result.books[0]["stock_quantity"] <= 0 else "warning", problem)
         else:
@@ -103,7 +103,7 @@ def render_find(conn) -> None:
             out = book["stock_quantity"] <= 0
             if st.button("Add", key=f"till_add_{book['book_id']}", disabled=out,
                          help="Out of stock" if out else f"Add one copy of {book['title']}"):
-                st.session_state.pop("till_last_sale", None)
+                basket.last_sale = None
                 problem = basket.add(book)
                 if problem:
                     say("warning", problem)
@@ -115,7 +115,7 @@ def render_find(conn) -> None:
 
 def render_last_sale(conn) -> None:
     """After Record sale: what was saved, and Undo in case it was a mistake."""
-    last = st.session_state.get("till_last_sale")
+    last = basket.last_sale
     if not last:
         return
     if last["undone"]:
@@ -177,7 +177,7 @@ def render_basket(conn) -> None:
 def render_when() -> None:
     """When the sale will be saved as happening: now, or a time chosen for
     entering receipts afterwards."""
-    when = st.session_state.get("till_when")
+    when = basket.when
     with st.container(horizontal=True, vertical_alignment="center"):
         if when:                       # a sale for now needs no line
             note(recorded_as(when, now))
@@ -186,24 +186,23 @@ def render_when() -> None:
                                 format="DD/MM/YYYY")
             moment = st.time_input("Time", value=(when or now).time(), step=60, key="till_time")
             if st.button("Use this date and time", key="till_when_set"):
-                st.session_state["till_when"] = datetime.combine(day, moment)
+                basket.when = datetime.combine(day, moment)
                 st.rerun()
             if when and st.button("Back to now", key="till_when_now"):
-                st.session_state["till_when"] = None
+                basket.when = None
                 st.rerun()
 
 
 def record(conn) -> None:
+    person = session.user_id()
+    for key in ("till_message", "till_results_for"):       # from before this sale
+        st.session_state.pop(key, None)
     try:
-        sale_id = record_sale(conn, basket.sale_lines(), sale_datetime=st.session_state.get("till_when"),
-                              recorded_by=session.user_id())
+        basket.sell(lambda lines, when: record_sale(conn, lines, sale_datetime=when, recorded_by=person))
     except ValidationError as problem:
         say("warning", " ".join(problem.errors))
         st.rerun()
-    st.session_state["till_last_sale"] = {"sale_id": sale_id, "copies": basket.copies,
-                                          "total_paise": basket.total_paise, "undone": False}
-    basket.clear()
-    for key in ("till_when", "till_message", "till_results_for", "till_day", "till_time"):
+    for key in ("till_day", "till_time"):
         st.session_state.pop(key, None)
     st.rerun()
 
@@ -211,7 +210,9 @@ def record(conn) -> None:
 # ----------------------------------------------------------- recent sales
 
 def render_recent(conn) -> None:
-    rows = latest_sales(conn, limit=RECENT_SALES)
+    shown = st.session_state.get("till_recent_shown", RECENT_SALES)
+    rows = latest_sales(conn, limit=shown + 1)          # one more, to know whether there are more
+    more, rows = len(rows) > shown, rows[:shown]
     if not rows:
         note("No sales have been recorded yet.")
         return
@@ -232,6 +233,9 @@ def render_recent(conn) -> None:
              for row in rows],
             css_class="lekha-nowrap",
         ))
+        if more and st.button("Show more", key="recent_more"):
+            st.session_state["till_recent_shown"] = shown + RECENT_SALES
+            st.rerun()
 
     completed = {row["sale_id"]: row for row in rows if row["status"] == "completed"}
     with st.container(key="lekha_card_cancel"):
@@ -239,19 +243,32 @@ def render_recent(conn) -> None:
         if not completed:
             note("There are no completed sales here to cancel.")
             return
+        version = st.session_state.setdefault("till_cancel_version", 0)      # a new, empty form after each one
         with st.form("cancel_sale", border=False):
-            sale_id = st.selectbox("Sale", list(completed), key="cancel_sale_id", format_func=lambda sid: (
+            # Nothing is chosen to begin with: with the newest sale filled in,
+            # a second click on Cancel sale cancelled the next one too.
+            sale_id = st.selectbox("Sale", list(completed), key=f"cancel_sale_id_{version}", index=None,
+                                   placeholder="Choose a sale", format_func=lambda sid: (
                 f"#{sid} · {when(completed[sid])} · {format_rupees(completed[sid]['total_paise'])}"))
-            reason = st.text_input("Reason (required)", key="cancel_reason", max_chars=200,
+            reason = st.text_input("Reason (required)", key=f"cancel_reason_{version}", max_chars=200,
                                    placeholder="For example: customer returned the book")
             submitted = st.form_submit_button("Cancel sale")
         if submitted:
+            person = session.user_id()
+
+            def cancel() -> str:
+                if sale_id is None:
+                    raise ValidationError(["Choose the sale to cancel."])
+                cancel_sale(conn, sale_id, reason, cancelled_by=person)
+                return f"Sale #{sale_id} cancelled. Copies returned to stock: {completed[sale_id]['books']}."
+
             try:
-                cancel_sale(conn, sale_id, reason, cancelled_by=session.user_id())
+                done = session.once(("cancel", version), cancel)
             except ValidationError as problem:
                 ui.show_errors(problem.errors)
                 return
-            ui.flash("success", f"Sale #{sale_id} cancelled. Copies returned to stock: {completed[sale_id]['books']}.")
+            ui.flash("success", done)
+            st.session_state["till_cancel_version"] = version + 1
             st.rerun()
 
 

@@ -753,3 +753,19 @@ The owner asked for the same darker red in every chart. Tests first, failing fir
 5 new checks (`tests/test_wake.py`): the job runs every 8 hours (inside the 12-hour sleep) and by hand, can only read the repository, uses no secrets, has a time limit, uses the same pinned Playwright as the screenshots, and opens the hosted address; the script refuses a plain http address and needs exactly one. (The two script checks are skipped on GitHub, where Playwright isn't installed for the tests.)
 
 Run against the live app from this computer with Edge: "It was awake.", in about 30 seconds. The asleep path (pressing "Yes, get this app back up!") couldn't be tried while the app was awake; the button's name was read off the sleeping page earlier the same day.
+
+### A review of the whole app: **654 passed**, twice
+
+Each problem was made to happen first, then given a failing test, then fixed. The double-click tests stop the page right after a save, as Streamlit does, and click again; separate tests start the second click while the first is still saving. Against the old code, every new page test fails.
+
+**In a real browser** (Edge, on a throwaway shop with saves slowed to 2 seconds), one double click each:
+
+| Button | Before | After |
+|---|---|---|
+| Record sale | 2 sales | 1 |
+| Add book | 2 books | 1 |
+| Cancel sale | 2 sales cancelled | 1 |
+
+The first fix passed its tests but still recorded 2 sales in the browser: the tests had assumed the first click stops before the second starts. The tests now cover both.
+
+Also opened every page with awkward data: a 300-letter title, a title made of HTML and Markdown, Hindi titles, a free book and a ₹99,999.99 one. No errors, and nothing wider than the page.

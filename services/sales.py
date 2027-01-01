@@ -10,7 +10,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
 
-from services import ValidationError
+from services import ValidationError, clock
 from services.money import format_rupees
 
 TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
@@ -68,7 +68,7 @@ def record_sale(
     Returns the new sale_id. Raises ValidationError, with every problem
     found, if anything is wrong; in that case nothing is saved.
     """
-    now = now or datetime.now()
+    now = now or clock.now()
     when = sale_datetime or now
     errors = []
     if not lines:
@@ -140,7 +140,7 @@ def cancel_sale(
         raise ValidationError(["Give a reason for cancelling the sale."])
     if len(reason) > MAX_REASON_LENGTH:
         raise ValidationError([f"Keep the reason to {MAX_REASON_LENGTH} characters or fewer."])
-    cancelled_at = (now or datetime.now()).strftime(TIMESTAMP_FORMAT)
+    cancelled_at = (now or clock.now()).strftime(TIMESTAMP_FORMAT)
 
     with conn:
         # Only a sale that is still 'completed' changes. A second attempt
