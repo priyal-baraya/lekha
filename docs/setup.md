@@ -133,7 +133,7 @@ See [docs/security.md](security.md) for everything Lekha protects and what it do
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pip_audit -r requirements.txt
+.\.venv\Scripts\python.exe -m pip_audit -r requirements.txt --ignore-vuln CVE-2026-137940
 .\.venv\Scripts\python.exe -m bandit -q -r app.py database.py query.py turso.py services ui views scripts
 ```
 

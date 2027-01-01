@@ -34,7 +34,15 @@ jobs:
       - name: Check every package Lekha installs
         # Fails if any pinned package (or anything it pulls in) has a
         # published vulnerability.
-        run: python -m pip_audit -r requirements.txt --progress-spinner off
+        #
+        # One exception, reviewed on 1 Jan 2027: CVE-2026-137940 in Pillow
+        # (installed by Streamlit) has no fixed version yet. It needs a crafted
+        # TIFF put through Pillow's ImageMath; neither Lekha nor any package it
+        # installs uses ImageMath, and Lekha has no image uploads. Remove the
+        # exception once a fixed Pillow is out (docs/security.md).
+        run: >-
+          python -m pip_audit -r requirements.txt --progress-spinner off
+          --ignore-vuln CVE-2026-137940
 
   code:
     name: Risky code patterns (bandit)

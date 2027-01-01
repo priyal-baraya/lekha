@@ -253,3 +253,16 @@ def test_messages_and_status_are_ink_not_colour():
         assert theme[f"{hue}BackgroundColor"] == "#E7E1D8"
     assert theme["linkColor"] == theme["primaryColor"] == "#791A24"
     assert theme["backgroundColor"] == "#F2EEE6"
+
+
+def test_the_vulnerability_check_makes_only_the_reviewed_exception():
+    """An exception added to pip-audit must be explained in docs/security.md.
+    This one is safe only while nothing here uses Pillow's ImageMath or takes uploads."""
+    workflow = (PROJECT / ".github" / "workflows" / "security.yml").read_text(encoding="utf-8")
+    assert re.findall(r"--ignore-vuln (\S+)", workflow) == ["CVE-2026-137940"]
+    assert "CVE-2026-137940" in (PROJECT / "docs" / "security.md").read_text(encoding="utf-8")
+    code = [PROJECT / "app.py", *(PROJECT / "ui").glob("*.py"), *(PROJECT / "views").glob("*.py"),
+            *(PROJECT / "services").glob("*.py")]
+    for path in code:
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r"\bPIL\b|ImageMath|file_uploader|camera_input", text), path.name

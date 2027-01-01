@@ -82,6 +82,8 @@ Both workflows run with read-only access to the repository.
 
 On 2026-11-10, pip-audit found no known vulnerabilities in the pinned packages, and bandit found 8 possible issues: 7 SQL strings and 1 web request. Each was reviewed and found safe (see the comments next to each `# nosec` line).
 
+**One reviewed exception (1 January 2027):** pip-audit reports CVE-2026-137940 in Pillow, which Streamlit installs. A crafted TIFF put through Pillow's `ImageMath` can crash the program. There is no fixed version yet, neither Lekha nor any package it installs uses `ImageMath`, and Lekha has no image uploads, so `security.yml` skips that one report. Any other vulnerability still fails the check. When a fixed Pillow is out, remove the exception.
+
 ## Not covered yet
 
 - **No HTTPS of its own.** Fine on one computer; the hosted Lekha gets it from Community Cloud ([docs/hosting.md](hosting.md)).
