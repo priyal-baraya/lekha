@@ -12,6 +12,7 @@ plain() first (see below).
 """
 
 import re
+from base64 import b64encode
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from html import escape
@@ -24,6 +25,8 @@ from services.money import format_rupees_whole
 from services.sentences import showing
 
 UI_DIR = Path(__file__).parent
+# The bar and लेखा, as one drawing. An image, because st.html removes <svg>.
+LOGO = "data:image/svg+xml;base64," + b64encode((UI_DIR / "lekha-logo.svg").read_bytes()).decode("ascii")
 
 
 # Characters Markdown (and Streamlit's extras: $ for maths, :red[...] for
@@ -127,12 +130,12 @@ def wordmark_html(name: str, tagline: str) -> str:
     """The sign-in page's heading: the logo as the page's h1, and its tagline.
 
     The logo is लेखा hanging from a crimson bar, which runs on past the
-    word, with the name under it. The bar covers the word's own top line,
-    so the two read as one stroke (docs/design-system.md). Screen readers
-    hear only the name: the bar and the Devanagari are hidden from them."""
+    word, with the name under it. Both are one drawing (ui/lekha-logo.svg),
+    not text in a font: placed by a font's measurements, the word slipped
+    down from the bar when Google changed how it serves the font
+    (docs/design-system.md). Screen readers hear only the name."""
     return ('<header class="lekha-wordmark"><h1 class="lekha-wordmark__name">'
-            '<span class="lekha-wordmark__bar" aria-hidden="true"></span>'
-            '<span class="lekha-wordmark__deva" lang="hi" aria-hidden="true">लेखा</span>'
+            f'<img class="lekha-wordmark__logo" src="{LOGO}" alt="">'
             f'<span class="lekha-wordmark__latin">{escape(name)}</span></h1>'
             f'<p class="lekha-wordmark__tagline">{escape(tagline)}</p></header>')
 

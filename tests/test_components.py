@@ -4,8 +4,8 @@ Each block is built as an HTML string first (the *_html functions), so
 these tests can check the exact markup without running Streamlit.
 """
 
+import re
 from decimal import Decimal
-
 from pathlib import Path
 
 import pytest
@@ -149,11 +149,40 @@ def test_wordmark_is_the_logo_and_the_one_h1():
     html = wordmark_html("Lekha", "Reading between the numbers.")
     assert html.count("<h1") == 1
     # The logo: the crimson bar with लेखा hanging from it, then the name.
-    assert '<span class="lekha-wordmark__bar" aria-hidden="true"></span>' in html
-    assert '<span class="lekha-wordmark__deva" lang="hi" aria-hidden="true">लेखा</span>' in html
-    # Screen readers hear just the name: the bar and the Devanagari are hidden.
+    # An image, because Streamlit removes <svg> from st.html.
+    assert html.count('<img class="lekha-wordmark__logo" src="data:image/svg+xml;base64,') == 1 and "<svg" not in html
+    # Screen readers hear just the name: an empty alt hides the drawing from them.
+    assert 'alt=""' in html and "लेखा" not in html
     assert '<span class="lekha-wordmark__latin">Lekha</span></h1>' in html
     assert '<p class="lekha-wordmark__tagline">Reading between the numbers.</p>' in html
+
+
+def heights(path: str) -> list[float]:
+    """Every height (y) a drawn path passes through; 0 is the top of the picture."""
+    found, command, values = [], "", []
+    for token in re.findall(r"[A-Z]|-?\d+(?:\.\d+)?", path) + ["Z"]:
+        if token.isalpha():
+            assert command in ("", "M", "L", "Q", "C", "H", "V", "Z")
+            found += values if command == "V" else [] if command == "H" else values[1::2]
+            command, values = token, []
+        else:
+            values.append(float(token))
+    return found
+
+
+def test_the_logo_is_one_stroke_and_nothing_is_cut_off():
+    """On 2 Jan 2027 the word had slipped below the bar: a double line, with
+    the top of the े hidden behind the bar."""
+    svg = (Path(__file__).parent.parent / "ui" / "lekha-logo.svg").read_text(encoding="utf-8")
+    assert 'fill="#791A24"' in svg                            # the one highlight colour
+    bottom = float(re.search(r'viewBox="0 0 400 ([\d.]+)"', svg).group(1))
+    bar, la, e_sign, kha, aa = (heights(path) for path in re.findall(r' d="([^"]+)"', svg))
+    for letter in (la, kha, aa):
+        assert min(bar) < min(letter) < max(bar)              # its top line is inside the bar
+    last_line = [y for y in aa if y < min(aa) + 10]           # ा: its top line, slanted end included
+    assert max(last_line) < max(bar)
+    assert min(e_sign) < min(bar) - 15                        # the े rises clear above the bar
+    assert all(0 < y < bottom for letter in (la, e_sign, kha, aa) for y in letter)
 
 
 def test_wordmark_escapes_its_text():

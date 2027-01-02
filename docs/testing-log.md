@@ -777,3 +777,7 @@ Also opened every page with awkward data: a 300-letter title, a title made of HT
 ### Keeping awake, more often: **662 passed**, twice
 
 The schedule test now asks that two missed runs in a row still fit inside the 12-hour sleep. It failed on every 8 hours and passes on every 3. The asleep path, which couldn't be tried in December, has now worked on GitHub: "It was asleep; woke it up." on 1 January, and the sign-in page opened.
+
+### The logo in one stroke: **663 passed**, twice
+
+One new test reads the drawing: each letter's top line is inside the bar, the े rises clear above it, and nothing goes outside the picture. In Edge at 1280, 375 and 320 pixels wide: one stroke, nothing cut off, no sideways scrolling, no Devanagari font requested, and the heading still read out as "Lekha". The first version passed its tests but didn't show in the browser, because Streamlit removes `<svg>`; it's now an image.

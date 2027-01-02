@@ -9,10 +9,6 @@
    selectors (no Streamlit class names).
    Token names match docs/design-system.md. */
 
-/* The logo's Devanagari, लेखा, in Noto Serif Devanagari. Only these
-   letters are downloaded (text=...), so it costs a few kilobytes. */
-@import url("https://fonts.googleapis.com/css2?family=Noto+Serif+Devanagari:wght@600&text=%E0%A4%B2%E0%A5%87%E0%A4%96%E0%A4%BE&display=swap");
-
 :root {
   /* Colour: ONE highlight colour, Manuscript Crimson, on warm off-white.
      Everything else is ink and paper; status is a word and an icon. */
@@ -29,7 +25,6 @@
   /* Type */
   --lekha-serif: "Newsreader", Georgia, "Times New Roman", serif;
   --lekha-sans: "Inter", "Segoe UI", Arial, sans-serif;
-  --lekha-devanagari: "Noto Serif Devanagari", "Nirmala UI", serif;
 
   /* Spacing scale: every gap, margin and padding uses one of these. */
   --lekha-space-1: 0.25rem;   /*  4px  hairline details        */
@@ -366,11 +361,9 @@ button:active:not(:disabled) {
   padding: var(--lekha-space-4);
   box-sizing: border-box;
 }
-/* The logo: लेखा hanging from a crimson bar, the name under it.
-   Noto Serif Devanagari 600 at 88px draws the word's top line 6.25-14.25px
-   into its 96px line, so an 11px bar with the word pulled up 15.75px covers
-   that line with a pixel to spare on each side: one stroke, no seam.
-   Measure again if the font or size changes. */
+/* The logo: लेखा hanging from a crimson bar (one drawing, ui/lekha-logo.svg),
+   the name under it. It narrows with the page; the bar and the word can't
+   come apart. */
 .lekha-wordmark {
   max-width: 25rem;
   margin: var(--lekha-space-4) auto var(--lekha-space-2);
@@ -384,17 +377,11 @@ button:active:not(:disabled) {
   padding: 0;
   color: var(--lekha-crimson);
 }
-.lekha-wordmark__bar {
-  align-self: stretch;
-  height: 11px;
-  background: var(--lekha-crimson);
-}
-.lekha-wordmark__deva {
-  font-family: var(--lekha-devanagari);
-  font-weight: 600;
-  font-size: 88px;
-  line-height: 96px;
-  margin-top: -15.75px;
+.lekha-wordmark__logo {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: var(--lekha-space-3);
 }
 .lekha-wordmark__latin {
   font-family: var(--lekha-serif);
