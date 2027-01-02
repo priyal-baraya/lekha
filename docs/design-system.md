@@ -26,7 +26,7 @@ Lekha is a calm, light analytics tool for an independent bookshop. The identity 
 **लेखा hanging from a crimson bar**, with the name "Lekha" under it. Lekha means a record or an account, and the bar is the line Devanagari letters hang from, run on past the word.
 
 - **Lettering:** Noto Serif Devanagari 600. Its ख (kh) is one joined letter; in fonts that split it (Tiro Devanagari, for example) the word reads as "lerva".
-- **One stroke:** the bar must fully cover the word's own top line, so the two read as a single stroke, never two lines. Measure where the font draws that line at the size used and make the bar about 3px thicker: at 88px the line sits 6.25 to 14.25px into a 96px line box, so the sign-in page uses an 11px bar with the word pulled up 15.75px (`.lekha-wordmark` in `ui/styles.css`).
+- **One stroke, one drawing:** the bar fully covers the word's own top line, so the two read as a single stroke, never two lines, and the े rises above it, never cut off. The bar and the word are one picture, `ui/lekha-logo.svg`, with the letters' outlines taken from the font, so they can't come apart. Don't set the logo as text: browsers place text by a font's measurements, and not always the same font's.
 - **Hindi only in the logo.** Everything else is English.
 - **Symbol:** the bar with one stroke hanging from it (from the last letter, ा), in a crimson square: the app's corner and the browser tab (`ui/lekha-symbol.svg`).
 
@@ -65,7 +65,7 @@ Lekha is a calm, light analytics tool for an independent bookshop. The identity 
 
 ## Typography
 
-Newsreader and Inter load from Google Fonts through `config.toml`, with system fallbacks; the logo's Noto Serif Devanagari loads in `ui/styles.css`, only for the four letters of लेखा. Every font used has its own ₹ sign (checked: some refined sans-serifs, such as Instrument Sans, borrow it from another font).
+Newsreader and Inter load from Google Fonts through `config.toml`, with system fallbacks; the logo is a drawing (`ui/lekha-logo.svg`), so it needs no font. Every font used has its own ₹ sign (checked: some refined sans-serifs, such as Instrument Sans, borrow it from another font).
 
 | Style | Size | Font |
 |---|---|---|
@@ -77,7 +77,7 @@ Newsreader and Inter load from Google Fonts through `config.toml`, with system f
 | Body | 15–16px | Inter 400 |
 | Labels, notes, table headers | 13–14px | Inter 400/500/600 |
 | Invite code | 20px, letter-spaced | Consolas (monospace, so 0 and O differ) |
-| The logo's Devanagari | 88px on the sign-in page | Noto Serif Devanagari 600 |
+| The logo's Devanagari | 88px on the sign-in page, a little smaller on phones | Noto Serif Devanagari 600, as a drawing |
 
 Amounts use Indian grouping (₹1,25,000), whole rupees in figures and sentences, paise in tables. The chart axis shortens them: ₹5k, ₹50k, ₹1L.
 
